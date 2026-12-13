@@ -1118,11 +1118,13 @@ impl App {
                         ui.label(w::dim("Pick the game's executable. Launched only stores the path; files are never touched."));
                         ui.add_space(8.0);
                         ui.label("Title");
-                        ui.add(egui::TextEdit::singleline(title).desired_width(f32::INFINITY));
+                        let full = ui.available_width();
+                        w::text_field(ui, title, "", full, None, false, 0);
+                        ui.add_space(6.0);
                         ui.label("Executable");
-                        ui.horizontal(|ui| {
-                            ui.add(egui::TextEdit::singleline(exe).desired_width(300.0));
-                            if w::ghost_button(ui, "Browse", Some(Icon::Folder)).clicked() {
+                        // Browse sits flush right; the field takes exactly what is left
+                        ui.allocate_ui_with_layout(vec2(full, 36.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if w::big_button(ui, "Browse", Some(Icon::Folder), true, false, 36.0).clicked() {
                                 if let Some(f) = rfd::FileDialog::new().add_filter("Programs", &["exe", "bat", "cmd", "lnk"]).pick_file() {
                                     if title.trim().is_empty() {
                                         *title = stowaway_core::classify::pretty_title(&f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
@@ -1130,9 +1132,12 @@ impl App {
                                     *exe = f.display().to_string();
                                 }
                             }
+                            let rest = ui.available_width();
+                            w::text_field(ui, exe, "", rest - 2.0, None, false, 0);
                         });
+                        ui.add_space(6.0);
                         ui.label("Launch arguments (optional)");
-                        ui.add(egui::TextEdit::singleline(args).desired_width(f32::INFINITY));
+                        w::text_field(ui, args, "", full, None, false, 0);
                         let path = PathBuf::from(exe.trim());
                         let valid = stowaway_core::util::validate_exe_path(&path);
                         if !exe.trim().is_empty() {

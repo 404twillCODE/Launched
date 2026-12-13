@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-12
+
+### Changed
+- Add game dialog: the Title, Executable and launch-argument fields share one size and line up, the Browse button sits flush beside the Executable field, and there is a little more space between rows.
+
 ## [0.1.24] - 2026-12-12
 
 ### Fixed
