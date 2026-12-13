@@ -31,7 +31,7 @@ A fast, private, universal game launcher for Windows 11. Launched finds the game
 
 ## Install
 
-Download from the [latest release](https://github.com/404twillCODE/stowaway/releases/latest):
+Download from the [latest release](https://github.com/404twillCODE/Launched/releases/latest):
 
 * **`Launched-<version>-setup-x64.exe`**: installer (per-user, no admin needed; optional desktop shortcut and start-with-Windows).
 * **`Launched-<version>-portable-x64.zip`**: unzip anywhere and run `launched.exe`. The zip contains a `portable.flag` file, so all data stays in a `data` folder beside the exe.
@@ -46,14 +46,14 @@ Windows may show a SmartScreen warning because the binaries are not code-signed.
 Requirements: Windows 10/11, Rust (stable, MSVC toolchain) and the Visual Studio Build Tools.
 
 ```powershell
-git clone https://github.com/404twillCODE/stowaway.git
+git clone https://github.com/404twillCODE/Launched.git
 cd stowaway
 cargo build --release -p stowaway-app      # target\release\launched.exe
 cargo test --workspace
 cargo run --release -p stowaway-app
 ```
 
-To build the installer, install [Inno Setup](https://jrsoftware.org/isinfo.php) and run `ISCC /DAppVersion=0.1.23 installer\stowaway.iss`. Set the workspace version in `Cargo.toml`, commit and push, then push the matching tag (for example `v0.1.8`) to test, build and publish the installer, portable zip and checksums through GitHub Actions. Apps discover published releases, not individual commits or CI artifacts.
+To build the installer, install [Inno Setup](https://jrsoftware.org/isinfo.php) and run `ISCC /DAppVersion=0.1.24 installer\stowaway.iss`. Set the workspace version in `Cargo.toml`, commit and push, then push the matching tag (for example `v0.1.8`) to test, build and publish the installer, portable zip and checksums through GitHub Actions. Apps discover published releases, not individual commits or CI artifacts.
 
 Launched was previously named Stowaway. Existing library data stays in the same Stowaway data folder, and old library exports still import normally. `LAUNCHED_DATA` can override the data root; the legacy `STOWAWAY_DATA` override also remains supported. Rust crate names and this repository's URL remain unchanged. Releases include a legacy executable filename so existing installations can update in place. New logo concepts are reviewed separately; this rename keeps the current icon.
 

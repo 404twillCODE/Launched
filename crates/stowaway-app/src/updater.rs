@@ -10,8 +10,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const RELEASES: &str = "https://api.github.com/repos/404twillCODE/stowaway/releases/latest";
-const DOWNLOADS: &str = "https://github.com/404twillCODE/stowaway/releases/download/";
+const RELEASES: &str = "https://api.github.com/repos/404twillCODE/Launched/releases/latest";
+const DOWNLOADS: &str = "https://github.com/404twillCODE/Launched/releases/download/";
+/// The repository was renamed; releases published before the rename keep this address.
+const LEGACY_DOWNLOADS: &str = "https://github.com/404twillCODE/stowaway/releases/download/";
 const MAX_DOWNLOAD: u64 = 150 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
@@ -74,7 +76,10 @@ fn release_from_json(v: &Value, current: &str) -> Result<Option<Release>, String
         let url = a["browser_download_url"]
             .as_str()
             .ok_or("Download has no URL")?;
-        if !url.starts_with(&format!("{DOWNLOADS}{tag}/")) {
+        if ![DOWNLOADS, LEGACY_DOWNLOADS]
+            .iter()
+            .any(|base| url.starts_with(&format!("{base}{tag}/")))
+        {
             return Err("Release download is outside the Launched repository".into());
         }
         Ok(url.to_string())
@@ -84,7 +89,7 @@ fn release_from_json(v: &Value, current: &str) -> Result<Option<Release>, String
         .filter(|s| *s > 0 && *s <= MAX_DOWNLOAD)
         .ok_or("Release executable has an invalid size")?;
     Ok(Some(Release {
-        page: format!("https://github.com/404twillCODE/stowaway/releases/tag/{tag}"),
+        page: format!("https://github.com/404twillCODE/Launched/releases/tag/{tag}"),
         version,
         asset_url: trusted_url(executable)?,
         asset_name,
@@ -423,6 +428,29 @@ mod tests {
         bad["assets"] = serde_json::json!([]);
         assert!(release_from_json(&bad, "0.1.0").is_err());
     }
+    #[test]
+    fn downloads_from_the_renamed_and_the_old_repository_address_are_trusted() {
+        let mut value = release("v0.2.0");
+        let new = release_from_json(&value, "0.1.0").unwrap().unwrap();
+        assert!(new.asset_url.contains("/Launched/"));
+        for a in value["assets"].as_array_mut().unwrap() {
+            let u = a["browser_download_url"]
+                .as_str()
+                .unwrap()
+                .replace("/Launched/", "/stowaway/");
+            a["browser_download_url"] = u.into();
+        }
+        assert!(release_from_json(&value, "0.1.0").unwrap().is_some());
+        for a in value["assets"].as_array_mut().unwrap() {
+            let u = a["browser_download_url"]
+                .as_str()
+                .unwrap()
+                .replace("/stowaway/", "/elsewhere/");
+            a["browser_download_url"] = u.into();
+        }
+        assert!(release_from_json(&value, "0.1.0").is_err());
+    }
+
     #[test]
     fn renamed_assets_are_preferred_and_legacy_releases_still_work() {
         let mut value = release("v1.0.0");

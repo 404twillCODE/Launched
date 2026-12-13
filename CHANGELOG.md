@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-12
+
+### Fixed
+- Automatic updates work again after the project's GitHub repository was renamed to Launched: downloads are accepted from the new address (and from the old one for older releases), and the update check uses the new address.
+
 ## [0.1.23] - 2026-12-12
 
 ### Fixed

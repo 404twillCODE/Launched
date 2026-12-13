@@ -3,10 +3,10 @@ resolver = "2"
 members = ["crates/stowaway-core", "crates/stowaway-app"]
 
 [workspace.package]
-version = "0.1.23"
+version = "0.1.24"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/404twillCODE/stowaway"
+repository = "https://github.com/404twillCODE/Launched"
 rust-version = "1.85"
 
 [profile.release]

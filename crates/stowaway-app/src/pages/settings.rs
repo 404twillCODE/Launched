@@ -636,7 +636,7 @@ fn about(app: &mut App, ui: &mut Ui) {
         ui.add_space(6.0);
         if w::ghost_button(ui, "Open project page", Some(Icon::Chevron)).clicked() {
             let _ = stowaway_core::launch::shell_open(
-                "https://github.com/404twillCODE/stowaway",
+                "https://github.com/404twillCODE/Launched",
                 None,
                 None,
             );

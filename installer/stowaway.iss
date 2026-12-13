@@ -1,6 +1,6 @@
-; Inno Setup script. Build: ISCC /DAppVersion=0.1.23 installer\stowaway.iss
+; Inno Setup script. Build: ISCC /DAppVersion=0.1.24 installer\stowaway.iss
 #ifndef AppVersion
-  #define AppVersion "0.1.23"
+  #define AppVersion "0.1.24"
 #endif
 
 [Setup]
@@ -8,7 +8,7 @@ AppId={{6E1C1B52-7A3F-4C5B-9D1E-5F0B2C7A9E41}
 AppName=Launched
 AppVersion={#AppVersion}
 AppPublisher=404twillCODE
-AppPublisherURL=https://github.com/404twillCODE/stowaway
+AppPublisherURL=https://github.com/404twillCODE/Launched
 DefaultDirName={autopf}\Launched
 DefaultGroupName=Launched
 DisableProgramGroupPage=yes
