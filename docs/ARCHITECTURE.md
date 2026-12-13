@@ -4,8 +4,8 @@ Launched is a Cargo workspace with two crates.
 
 | Crate | Role |
 | --- | --- |
-| `stowaway-core` | Everything that is not drawing: database, detection, classification, deep scan, launching, process tracking, metadata, file watching. No UI dependency, fully unit-tested. |
-| `stowaway-app` | The `stowaway.exe` binary: egui/eframe UI, window chrome, tray, gamepad, Discord presence, and the glue between UI and `stowaway-core`. |
+| `launched-core` | Everything that is not drawing: database, detection, classification, deep scan, launching, process tracking, metadata, file watching. No UI dependency, fully unit-tested. |
+| `launched-app` | The `launched.exe` binary: egui/eframe UI, window chrome, tray, gamepad, Discord presence, and the glue between UI and `launched-core`. |
 
 ## UI framework evaluation
 

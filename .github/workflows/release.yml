@@ -22,7 +22,7 @@ jobs:
         shell: pwsh
         run: |
           $metadata = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
-          $version = ($metadata.packages | Where-Object name -eq stowaway-app).version
+          $version = ($metadata.packages | Where-Object name -eq launched-app).version
           if ("v$version" -ne "${{ github.ref_name }}") { throw "Release tag must match Cargo version v$version" }
       - name: Format
         run: cargo fmt --all -- --check
@@ -31,7 +31,7 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
       - name: Build
-        run: cargo build --release -p stowaway-app --locked
+        run: cargo build --release -p launched-app --locked
       - name: Package
         shell: pwsh
         run: |
@@ -42,10 +42,8 @@ jobs:
           New-Item -ItemType File dist/portable/portable.flag | Out-Null
           Compress-Archive -Path dist/portable/* -DestinationPath "dist/Launched-$v-portable-x64.zip"
           Copy-Item target/release/launched.exe "dist/launched-$v-x64.exe"
-          # Older Stowaway installs look for this exact filename when updating.
-          Copy-Item target/release/launched.exe "dist/stowaway-$v-x64.exe"
           choco install innosetup -y --no-progress
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer/stowaway.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer/launched.iss
           Move-Item installer/Output/*.exe dist/
           Get-FileHash dist/*.exe, dist/*.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content dist/SHA256SUMS.txt
       - name: Publish

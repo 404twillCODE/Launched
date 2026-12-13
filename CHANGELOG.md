@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-13
+
+### Changed
+- Home skips offscreen game cards and finishes its entrance animation sooner. Reduce Motion skips the entrance redraws.
+- Windows now shows Launched in the executable description.
+- New installations use the Launched data folder. Existing libraries and earlier exports remain readable.
+- Build targets and release downloads now use Launched exclusively. Use LAUNCHED_DATA for custom data locations.
+
 ## [0.1.26] - 2026-12-13
 
 ### Changed
@@ -66,7 +74,7 @@ All notable changes to this project are documented here. The format follows
 - Much lighter on the machine: drawing is capped at 60 frames a second (it could run at several hundred while scrolling, which cost up to 20% GPU). Scrolling now uses a few percent of one CPU core and well under 1% GPU.
 - Library cards use smaller cover images, cutting graphics memory by about three quarters and removing re-loading while scrolling; images are prepared off the UI thread.
 - Home no longer redraws continuously while idle.
-- Developer smoke test: `STOWAWAY_SMOKE=<file>` tours every page and setting while an outside script scrolls and samples CPU, GPU and memory.
+- Developer smoke test: `LAUNCHED_SMOKE=<file>` tours every page and setting while an outside script scrolls and samples CPU, GPU and memory.
 
 ## [0.1.15] - 2026-12-11
 
@@ -174,7 +182,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - New look: a floating bottom dock replaces the side rail, and Ctrl+K opens a command palette (Enter plays, Tab opens details, Ctrl+Enter shows every match in the library).
 - Dark and Light themes redesigned, plus a new Glass theme with a clarity slider for how see-through the window is (Settings -> Appearance).
-- First-run setup page: pick a look, then Stowaway scans your launchers and every fixed drive for games. Settings -> Appearance -> Run setup again repeats it.
+- First-run setup page: pick a look, then Launched scans your launchers and every fixed drive for games. Settings -> Appearance -> Run setup again repeats it.
 
 ### Changed
 - Discovery moved to a button in the title bar with a review badge.
@@ -198,7 +206,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - Optional startup update checks, enabled by default, with an update notification.
-- In-app download progress, SHA-256 verification, and Restart and install for installed and portable copies. A native Rust helper waits for Stowaway to close, replaces the executable, preserves library data, and restarts the app.
+- In-app download progress, SHA-256 verification, and Restart and install for installed and portable copies. A native Rust helper waits for Launched to close, replaces the executable, preserves library data, and restarts the app.
 - Release builds now run formatting, strict lint checks and tests, and reject tags that do not match the Rust package version.
 
 ### Fixed

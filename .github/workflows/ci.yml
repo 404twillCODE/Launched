@@ -24,10 +24,10 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
       - name: Release build
-        run: cargo build --release -p stowaway-app --locked
+        run: cargo build --release -p launched-app --locked
       - name: Upload Windows executable
         uses: actions/upload-artifact@v4
         with:
-          name: stowaway-windows-x64
+          name: launched-windows-x64
           path: target/release/launched.exe
           retention-days: 7

@@ -4,8 +4,6 @@
 
 A fast, private, universal game launcher for Windows 11. Launched finds the games already installed on your PC (Steam, Epic, GOG, Xbox / Game Pass, Ubisoft Connect, EA, Battle.net, Rockstar, Riot, Amazon, itch.io, portable and standalone games, emulator ROM libraries) and puts them in one quick, good-looking library. It is written in Rust with a GPU-rendered UI, keeps everything in a local SQLite database, needs no account and no paid service, and **never deletes or modifies your game files**.
 
-![Home](docs/screenshots/home.png)
-
 ## Features
 
 * **Detection** from launcher manifests, the registry, Start Menu and Desktop shortcuts, executable metadata and a confidence-scored classifier. Low-confidence finds go to a **review queue** instead of cluttering your library.
@@ -18,16 +16,6 @@ A fast, private, universal game launcher for Windows 11. Launched finds the game
 * **Drive awareness:** unplug an external drive and its games are flagged *Unavailable* (not deleted); plug it back in and they return.
 * Dark and light themes, accent colours, interface scaling, and a **reduce motion** switch.
 * **App updates** checked on startup (optional) or from Settings → General. Download a verified release, then choose **Restart and install update**. Installed and portable copies update in place and keep their library, artwork and settings.
-
-| Library | Details |
-| --- | --- |
-| ![Library](docs/screenshots/library.png) | ![Details](docs/screenshots/details.png) |
-| **Discovery** | **Statistics** |
-| ![Discovery](docs/screenshots/discovery.png) | ![Statistics](docs/screenshots/stats.png) |
-| **Platforms** | **Big Picture** |
-| ![Platforms](docs/screenshots/platforms.png) | ![Big Picture](docs/screenshots/bigpicture.png) |
-
-(Screenshots were captured by the app itself from a demo library with made-up titles and show the original placeholder style. Current builds retrieve real provider artwork; missing artwork is explicitly labeled as unavailable.)
 
 ## Install
 
@@ -47,15 +35,15 @@ Requirements: Windows 10/11, Rust (stable, MSVC toolchain) and the Visual Studio
 
 ```powershell
 git clone https://github.com/404twillCODE/Launched.git
-cd stowaway
-cargo build --release -p stowaway-app      # target\release\launched.exe
+cd Launched
+cargo build --release -p launched-app      # target\release\launched.exe
 cargo test --workspace
-cargo run --release -p stowaway-app
+cargo run --release -p launched-app
 ```
 
-To build the installer, install [Inno Setup](https://jrsoftware.org/isinfo.php) and run `ISCC /DAppVersion=0.1.26 installer\stowaway.iss`. Set the workspace version in `Cargo.toml`, commit and push, then push the matching tag (for example `v0.1.8`) to test, build and publish the installer, portable zip and checksums through GitHub Actions. Apps discover published releases, not individual commits or CI artifacts.
+To build the installer, install [Inno Setup](https://jrsoftware.org/isinfo.php) and run `ISCC /DAppVersion=0.1.27 installer\launched.iss`. Set the workspace version in `Cargo.toml`, commit and push, then push the matching tag (for example `v0.1.8`) to test, build and publish the installer, portable zip and checksums through GitHub Actions. Apps discover published releases, not individual commits or CI artifacts.
 
-Launched was previously named Stowaway. Existing library data stays in the same Stowaway data folder, and old library exports still import normally. `LAUNCHED_DATA` can override the data root; the legacy `STOWAWAY_DATA` override also remains supported. Rust crate names and this repository's URL remain unchanged. Releases include a legacy executable filename so existing installations can update in place. New logo concepts are reviewed separately; this rename keeps the current icon.
+Use `LAUNCHED_DATA` to override the data folder. Upgrades reuse the existing library, including custom artwork and settings.
 
 ## Documentation
 

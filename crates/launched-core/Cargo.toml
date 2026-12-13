@@ -1,0 +1,27 @@
+[package]
+name = "launched-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+winreg = "0.56"
+ureq = { version = "3", features = ["json"] }
+directories = "6"
+tracing = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+csv = "1"
+thiserror = "2"
+quick-xml = "0.42"
+parking_lot = "0.12"
+notify = { version = "9", default-features = false, features = ["macos_fsevent"] }
+crossbeam-channel = "0.5"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"

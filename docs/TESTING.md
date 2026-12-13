@@ -10,7 +10,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-57 tests in `stowaway-core` pass, covering: VDF / manifest parsing (including malformed input), fixture tests for the Steam, Epic, EA, Battle.net, Riot, Xbox and emulator detectors (the GOG, Amazon, Rockstar, Ubisoft, itch.io, registry and shortcut detectors have no unit tests), classifier scoring and the review threshold, deduplication across platforms and re-scans, multiple installs per game, tombstoning removed games, database schema, corrupt-database quarantine, backup and restore validation, session recording, deep scan (cancel, pause, exclusions, junction loops, cache hits), launch command validation and URI allow-list, the process tracker lifecycle against a real spawned process, metadata text handling, and path normalisation.
+57 tests in `launched-core` pass, covering: VDF / manifest parsing (including malformed input), fixture tests for the Steam, Epic, EA, Battle.net, Riot, Xbox and emulator detectors (the GOG, Amazon, Rockstar, Ubisoft, itch.io, registry and shortcut detectors have no unit tests), classifier scoring and the review threshold, deduplication across platforms and re-scans, multiple installs per game, tombstoning removed games, database schema, corrupt-database quarantine, backup and restore validation, session recording, deep scan (cancel, pause, exclusions, junction loops, cache hits), launch command validation and URI allow-list, the process tracker lifecycle against a real spawned process, metadata text handling, and path normalisation.
 
 CI (`.github/workflows/ci.yml`) runs format, clippy with warnings denied, tests and a release build on `windows-latest` for every push and pull request.
 
@@ -20,7 +20,7 @@ Quick scan on the development machine found over a hundred games across Steam (t
 
 ## Stress and performance
 
-Libraries of different sizes are seeded with `cargo run --release -p stowaway-core --example seed -- <N>` (isolated through `STOWAWAY_DATA`, no network, no scans). The UI cost per frame is measured inside the app (`STOWAWAY_BENCH`), over 5 s of continuous redraw on each page. Idle CPU and memory are sampled over 20 s from a normal launch.
+Libraries of different sizes are seeded with `cargo run --release -p launched-core --example seed -- <N>` (isolated through `LAUNCHED_DATA`, no network, no scans). The UI cost per frame is measured inside the app (`LAUNCHED_BENCH`), over 5 s of continuous redraw on each page. Idle CPU and memory are sampled over 20 s from a normal launch.
 
 | Games | DB load | Library frame (mean / p95) | Home frame (mean / p95) | Idle CPU | Memory |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -33,7 +33,7 @@ Library views are virtualised, so frame cost barely grows with library size. "Fr
 
 ## Installer
 
-The installer was built with Inno Setup, installed silently into a scratch folder, the installed executable was started and exercised, and the uninstaller removed every installed file (user data in `%APPDATA%\Stowaway` is deliberately kept).
+The installer was built with Inno Setup, installed silently into a scratch folder, the installed executable was started and exercised, and the uninstaller removed every installed file (user data in `%APPDATA%\Launched` is deliberately kept).
 
 ## Not covered
 
