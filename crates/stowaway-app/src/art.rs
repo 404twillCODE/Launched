@@ -354,7 +354,9 @@ mod tests {
             .slots
             .get_mut(&(path.clone(), Kind::Cover))
             .unwrap()
-            .checked_at = Instant::now() - Duration::from_secs(3);
+            .checked_at = Instant::now()
+            .checked_sub(Duration::from_secs(3))
+            .unwrap_or_else(Instant::now);
         assert!(cache.get(&ctx, &path, Kind::Cover, false).is_none());
         wait_for_decode(&mut cache, &ctx, &path);
         assert_eq!(
@@ -367,7 +369,9 @@ mod tests {
             .slots
             .get_mut(&(path.clone(), Kind::Cover))
             .unwrap()
-            .checked_at = Instant::now() - Duration::from_secs(3);
+            .checked_at = Instant::now()
+            .checked_sub(Duration::from_secs(3))
+            .unwrap_or_else(Instant::now);
         assert!(cache.get(&ctx, &path, Kind::Cover, false).is_none());
         wait_for_decode(&mut cache, &ctx, &path);
         assert!(matches!(

@@ -811,14 +811,19 @@ fn worker(
     let mut catalog_loaded = Instant::now();
     let ag = agent();
     let mut th = Throttle {
-        last: Instant::now() - Duration::from_secs(10),
+        last: Instant::now()
+            .checked_sub(Duration::from_secs(10))
+            .unwrap_or_else(Instant::now),
         gap: Duration::from_millis(1300),
     };
     let mut queue: std::collections::VecDeque<MetaRequest> = Default::default();
     let mut backoff_until: Option<Instant> = None;
     // Games that still lack a metadata check (first run, or a network failure cleared the queue)
     // are picked up again from the database whenever the queue runs dry.
-    let mut last_refill = Instant::now() - Duration::from_secs(3600);
+    // `Instant - Duration` panics when the PC booted less than that long ago
+    let mut last_refill = Instant::now()
+        .checked_sub(Duration::from_secs(3600))
+        .unwrap_or_else(Instant::now);
     loop {
         if queue.is_empty()
             && backoff_until.is_none_or(|t| Instant::now() >= t)

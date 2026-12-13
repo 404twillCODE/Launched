@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-12
+
+### Fixed
+- Launched could quit straight after opening when the PC had been switched on for less than an hour (a timer was set an hour into the past, which Windows rejects that soon after boot). It now starts normally at any time after boot.
+
 ## [0.1.22] - 2026-12-12
 
 ### Fixed

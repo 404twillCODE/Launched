@@ -53,7 +53,7 @@ cargo test --workspace
 cargo run --release -p stowaway-app
 ```
 
-To build the installer, install [Inno Setup](https://jrsoftware.org/isinfo.php) and run `ISCC /DAppVersion=0.1.22 installer\stowaway.iss`. Set the workspace version in `Cargo.toml`, commit and push, then push the matching tag (for example `v0.1.8`) to test, build and publish the installer, portable zip and checksums through GitHub Actions. Apps discover published releases, not individual commits or CI artifacts.
+To build the installer, install [Inno Setup](https://jrsoftware.org/isinfo.php) and run `ISCC /DAppVersion=0.1.23 installer\stowaway.iss`. Set the workspace version in `Cargo.toml`, commit and push, then push the matching tag (for example `v0.1.8`) to test, build and publish the installer, portable zip and checksums through GitHub Actions. Apps discover published releases, not individual commits or CI artifacts.
 
 Launched was previously named Stowaway. Existing library data stays in the same Stowaway data folder, and old library exports still import normally. `LAUNCHED_DATA` can override the data root; the legacy `STOWAWAY_DATA` override also remains supported. Rust crate names and this repository's URL remain unchanged. Releases include a legacy executable filename so existing installations can update in place. New logo concepts are reviewed separately; this rename keeps the current icon.
 
