@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-12
+
+### Fixed
+- "Hide when a game starts" no longer hides Launched the instant a game's process appears, before the game's own window or launcher has come up. It now waits a few seconds, only hides for games you started from Launched, and does nothing if the game has already closed.
+
 ## [0.1.21] - 2026-12-11
 
 ### Changed

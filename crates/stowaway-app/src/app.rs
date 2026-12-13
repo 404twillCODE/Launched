@@ -414,6 +414,10 @@ pub struct App {
     pub win_maximized: bool,
     pub exe_path: PathBuf,
     pub window_hidden: bool,
+    /// Games started from this app (only those may hide the window when they start).
+    launched_here: std::collections::HashSet<i64>,
+    /// Hide-on-launch waits a few seconds so the game's own window can appear first.
+    hide_after: Option<(i64, f64)>,
     started_hidden: bool,
 }
 
@@ -508,6 +512,8 @@ impl App {
             win_maximized: false,
             exe_path,
             window_hidden: start_hidden,
+            launched_here: Default::default(),
+            hide_after: None,
             started_hidden: false,
         };
         app.reload();
@@ -771,19 +777,18 @@ impl App {
                 Msg::Run { game_id, state } => {
                     if state == RunState::NotRunning {
                         self.running.remove(&game_id);
+                        self.launched_here.remove(&game_id);
                     } else {
                         self.running.insert(game_id, state);
                     }
-                    if state == RunState::Running {
-                        let s = self.settings.read().minimize_on_launch;
-                        if s {
-                            if self.tray.is_some() {
-                                crate::win::hide_window();
-                                self.window_hidden = true;
-                            } else {
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-                            }
-                        }
+                    if state == RunState::Running
+                        && self.settings.read().minimize_on_launch
+                        && self.launched_here.contains(&game_id)
+                    {
+                        // not at once: the process exists before its window does
+                        let at = ctx.input(|i| i.time) + 4.0;
+                        self.hide_after = Some((game_id, at));
+                        ctx.request_repaint_after(std::time::Duration::from_secs(4));
                     }
                 }
                 Msg::LaunchTimedOut(id) => {
@@ -1753,6 +1758,7 @@ impl App {
         };
         match self.backend.launch(&g, inst) {
             Ok(note) => {
+                self.launched_here.insert(g.id);
                 self.toast(
                     note.unwrap_or_else(|| format!("Launching {}…", g.display_title())),
                     ToastKind::Info,
@@ -1925,6 +1931,22 @@ const TOAST_SECS: f64 = 4.5;
 
 impl App {
     fn update_inner(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if let Some((id, at)) = self.hide_after {
+            let now = ctx.input(|i| i.time);
+            if !matches!(self.run_state(id), RunState::Running) {
+                self.hide_after = None; // the game already ended or is closing
+            } else if now >= at {
+                self.hide_after = None;
+                if self.tray.is_some() {
+                    crate::win::hide_window();
+                    self.window_hidden = true;
+                } else {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                }
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(500));
+            }
+        }
         // Raw wheel input: egui eases wheel movement over a fraction of a second, which feels like
         // the page chases the mouse. Hand the scroll areas the exact movement of this frame.
         ctx.input_mut(|i| i.smooth_scroll_delta = i.raw_scroll_delta);
