@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-13
+
+### Changed
+- "Close when you launch a game" (formerly "Hide when a game starts") now closes Launched to the tray as soon as you press Play, and is on by default for new installs. Playtime is still tracked.
+
 ## [0.1.25] - 2026-12-12
 
 ### Changed

@@ -114,7 +114,7 @@ impl Default for Settings {
             start_with_windows: false,
             start_minimized: false,
             close_to_tray: false,
-            minimize_on_launch: false,
+            minimize_on_launch: true,
             auto_scan_on_start: true,
             watch_filesystem: true,
             pause_scans_while_playing: true,

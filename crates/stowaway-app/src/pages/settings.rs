@@ -288,8 +288,8 @@ fn general(app: &mut App, ui: &mut Ui) {
         );
         w::setting_row(
             ui,
-            "Hide when a game starts",
-            "Gets Launched out of the way while you play.",
+            "Close when you launch a game",
+            "Closes to the tray as soon as you press Play. Playtime is still tracked.",
             |ui| {
                 w::toggle(ui, &mut s.minimize_on_launch);
             },
