@@ -1,0 +1,20 @@
+{
+  "productName": "Launched",
+  "version": "2.0.0-alpha.1",
+  "identifier": "app.launched.v2",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' http://art.localhost art: data: https://shared.fastly.steamstatic.com https://images.gog-statics.com https://cdn1.epicgames.com; connect-src ipc: http://ipc.localhost",
+      "freezePrototype": false
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico"]
+  }
+}

@@ -1,0 +1,16 @@
+"AppState"
+{
+	"appid"		"400100"
+	"universe"		"1"
+	"name"		"Lantern Hollow"
+	"StateFlags"		"4"
+	"installdir"		"Lantern Hollow"
+	"LastUpdated"		"1700000000"
+	"LastPlayed"		"1700001000"
+	"SizeOnDisk"		"52428800"
+	"buildid"		"123456"
+	"UserConfig"
+	{
+		"language"		"english"
+	}
+}

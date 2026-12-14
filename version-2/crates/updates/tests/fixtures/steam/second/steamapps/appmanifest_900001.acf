@@ -1,0 +1,41 @@
+"AppState"
+{
+	"appid"		"900001"
+	"Universe"		"1"
+	"LauncherPath"		"C:\\Program Files (x86)\\Steam\\steam.exe"
+	"name"		"Alpha Sample Copy"
+	"StateFlags"		"4"
+	"installdir"		"Alpha Sample Copy"
+	"LastUpdated"		"1796000000"
+	"LastPlayed"		"1790000000"
+	"SizeOnDisk"		"1000000"
+	"StagingSize"		"0"
+	"buildid"		"1000"
+	"LastOwner"		"0"
+	"DownloadType"		"1"
+	"UpdateResult"		"0"
+	"BytesToDownload"		"1"
+	"BytesDownloaded"		"1"
+	"BytesToStage"		"0"
+	"BytesStaged"		"0"
+	"TargetBuildID"		"1000"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+		"900100"
+		{
+			"manifest"		"1234567890123456789"
+			"size"		"1000000"
+		}
+	}
+	"UserConfig"
+	{
+		"language"		"english"
+	}
+	"MountedConfig"
+	{
+		"language"		"english"
+	}
+}

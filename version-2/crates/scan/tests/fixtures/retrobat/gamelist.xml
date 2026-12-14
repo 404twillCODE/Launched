@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<gameList>
+	<game id="1" source="ScreenScraper.fr">
+		<path>./Quest, The - Part II (Europe).zip</path>
+		<name>The Quest: Part II</name>
+		<thumbnail>./media/box2dfront/Quest, The - Part II (Europe).png</thumbnail>
+	</game>
+	<game>
+		<path>./Hidden Thing (USA).zip</path>
+		<name>Hidden Thing</name>
+		<hidden>true</hidden>
+	</game>
+	<folder>
+		<path>./sub</path>
+		<name>A folder</name>
+	</folder>
+</gameList>

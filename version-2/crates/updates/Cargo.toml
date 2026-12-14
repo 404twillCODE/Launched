@@ -1,0 +1,17 @@
+[package]
+name = "launched-updates"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+description = "Finds installed games that have an update waiting, from local launcher files only"
+license = "MIT"
+publish = false
+
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_Threading"] }
+
+[[example]]
+name = "pending"

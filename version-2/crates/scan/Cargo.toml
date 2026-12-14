@@ -1,0 +1,24 @@
+[package]
+name = "launched-scan"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+description = "Finds installed games on Windows: store launchers, standalone games and ROM libraries"
+license = "MIT"
+publish = false
+
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Same versions as the app, so the crate can be linked into it without a second SQLite.
+rusqlite = { version = "0.37", features = ["bundled"] }
+windows-sys = { version = "0.60", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile = "3"

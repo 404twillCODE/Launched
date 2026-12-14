@@ -10,6 +10,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: version-1
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.93.1
@@ -18,6 +21,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: build
+          workspaces: version-1
       - name: Validate release version
         shell: pwsh
         run: |
@@ -38,7 +42,7 @@ jobs:
           $v = "${{ github.ref_name }}".TrimStart("v")
           New-Item -ItemType Directory -Force dist, dist/portable | Out-Null
           Copy-Item target/release/launched.exe dist/portable/launched.exe
-          Copy-Item LICENSE, README.md dist/portable/
+          Copy-Item ../LICENSE, ../README.md dist/portable/
           New-Item -ItemType File dist/portable/portable.flag | Out-Null
           Compress-Archive -Path dist/portable/* -DestinationPath "dist/Launched-$v-portable-x64.zip"
           Copy-Item target/release/launched.exe "dist/launched-$v-x64.exe"
@@ -50,7 +54,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*.exe
-            dist/*.zip
-            dist/SHA256SUMS.txt
+            version-1/dist/*.exe
+            version-1/dist/*.zip
+            version-1/dist/SHA256SUMS.txt
           generate_release_notes: true

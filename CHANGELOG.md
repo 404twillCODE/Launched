@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 2.0.0 preview 1
+
+* Rebuilt from scratch with Rust and Tauri, with a new home screen.
+* Finds games automatically, with no scan options.
+* Free up space, Steam updates, Your week and For you.
+* Right-click menu with uninstall and hide.
+* Version 1 moved to `version-1/`.
+
 ## [Unreleased]
 
 ## [0.1.27] - 2026-12-13

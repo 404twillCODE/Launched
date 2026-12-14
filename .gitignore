@@ -1,4 +1,5 @@
-/target
+target/
+node_modules/
 /.tools
 /dist
 *.db
@@ -14,4 +15,4 @@
 Thumbs.db
 desktop.ini
 /screenshots/_tmp/
-/installer/Output
+**/installer/Output

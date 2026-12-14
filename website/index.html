@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launched: a free game launcher for Windows</title>
+<meta name="description" content="A free, private game launcher for Windows. It finds the games you already have and puts them in one place.">
+<link rel="icon" href="img/logo.png">
+<style>
+@font-face{font-family:Manrope;font-weight:500;font-display:swap;src:url(fonts/manrope-1.ttf)}
+@font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url(fonts/manrope-3.ttf)}
+@font-face{font-family:Barlow;font-style:italic;font-weight:700;font-display:swap;src:url(fonts/Barlow-BoldItalic.ttf)}
+@font-face{font-family:Barlow;font-style:italic;font-weight:900;font-display:swap;src:url(fonts/Barlow-BlackItalic.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0a0c12;--text:#f3f5fb;--dim:#b9c0d4;--blue:#6ea8ff;--violet:#b78bff;--teal:#5eead4;--line:rgba(255,255,255,.12);--out:cubic-bezier(.16,1,.3,1)}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--text);font:500 17px/1.65 Manrope,"Segoe UI",sans-serif;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:auto;padding:0 24px}
+h1,h2{font-family:Barlow,sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;line-height:.98;text-wrap:balance}
+h1{font-size:clamp(48px,9.5vw,124px)}
+h2{font-size:clamp(34px,4.6vw,56px)}
+.grad{background:linear-gradient(100deg,var(--blue),var(--violet) 50%,var(--teal));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}
+header{position:sticky;top:0;z-index:5;background:rgba(10,12,18,.86);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:28px;height:68px;font-size:15px;font-weight:700}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;margin-right:auto}
+.brand img{width:28px;height:28px}
+header a:not(.brand):not(.btn){color:var(--dim)}
+header a:not(.btn):hover{color:var(--text)}
+.btn{display:inline-block;border-radius:14px;padding:15px 34px;font-weight:700;background:var(--text);color:var(--ink);transition:transform .25s var(--out),background .2s}
+.btn:hover,.btn:focus-visible{transform:translateY(-3px);background:var(--blue)}
+header .btn{padding:8px 18px;border-radius:10px}
+.hero{position:relative;text-align:center;padding-top:clamp(64px,10vw,130px)}
+.hero:before{content:"";position:absolute;z-index:-1;left:50%;top:0;width:1400px;height:900px;transform:translateX(-50%);background:radial-gradient(40% 45% at 35% 35%,rgba(110,168,255,.22),transparent),radial-gradient(35% 40% at 68% 45%,rgba(183,139,255,.2),transparent)}
+.lead{max-width:580px;margin:24px auto 0;color:var(--dim);font-size:19px}
+.hero .btn{margin-top:32px}
+.note{margin-top:12px;font-size:13px;color:#8c94aa}
+.stage{perspective:1600px;max-width:1240px;margin:64px auto 0;padding:0 24px}
+.demo{container-type:inline-size;position:relative;aspect-ratio:16/10;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 50px 110px rgba(0,0,0,.65);transform:rotateX(var(--tilt,9deg));transform-origin:50% 0;transition:transform .4s var(--out);text-align:left;user-select:none}
+.demo:hover,.demo:focus-within{transform:none}
+.demo button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.demo button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;font-size:1.12cqw;line-height:1.3}
+.bg{position:absolute;inset:0;background-size:cover;background-position:center}
+.bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,12,18,.82),transparent 70%),linear-gradient(0deg,#0a0c12 6%,rgba(10,12,18,.75) 34%,transparent 65%),linear-gradient(180deg,rgba(10,12,18,.85),transparent 45%)}
+.ui>*{position:relative}
+.ui>.bg{position:absolute}
+.bar{display:flex;align-items:center;gap:.4em;padding:1.4em 4.4em .6em;font-weight:700}
+.bar strong{display:flex;align-items:center;gap:.6em;font-size:1.3em;margin-right:1.6em}
+.bar img{width:1.6em;height:1.6em}
+.bar button{padding:.5em 1em;color:var(--dim);border-bottom:.2em solid transparent}
+.bar button.on{color:var(--text);border-color:var(--blue)}
+.hello{padding:.12em .786em;font:italic 900 5.6em/1 Barlow,sans-serif;text-transform:uppercase;filter:drop-shadow(0 .1em .3em #000a)}
+.view{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end}
+.now{display:flex;justify-content:space-between;align-items:flex-end;gap:3em;padding:0 4.4em}
+.now h3{font:italic 900 3.6em/1.05 Barlow,sans-serif;text-transform:uppercase}
+.now small{display:block;color:var(--dim);font-weight:700;margin:.6em 0 1em}
+.go{display:inline-flex!important;background:var(--text)!important;color:var(--ink)!important;border-radius:.8em!important;padding:.9em 3.2em;font-weight:700!important;font-size:1.15em!important;transition:transform .25s var(--out)}
+.go:hover{transform:scale(1.06)}
+.fav{margin-left:.6em;padding:.75em 1em;border-radius:.8em!important;background:rgba(8,10,16,.65)!important;font-size:1.15em!important}
+.fav.on{color:var(--blue)!important}
+.list{width:28em;flex:none}
+.list b{display:block;font:italic 900 2.4em/1 Barlow,sans-serif;color:var(--blue);margin-bottom:.3em}
+.list b i{font-size:.45em;color:var(--dim);margin-left:.4em}
+.line{display:grid;grid-template-columns:1fr auto;gap:0 1em;font-weight:700;padding:.25em 0}
+.line u{grid-column:1/-1;display:block;height:.3em;margin-top:.2em;border-radius:1em;transform-origin:left}
+.tabs{display:flex;gap:1.6em;padding:1.4em 3.03em 0;font:italic 900 1.45em Barlow,sans-serif;text-transform:uppercase}
+.tabs button{color:#7c8499;padding-bottom:.35em;border-bottom:.2em solid transparent}
+.tabs button.on{color:var(--text);border-color:var(--blue)}
+.tabs .dice{margin-left:auto;color:var(--dim)}
+.die{display:inline-block;width:.8em;height:.8em;border-radius:.2em;transform:rotate(-8deg);background:radial-gradient(circle,#0a0c12 22%,transparent 26%) var(--text)}
+.row{display:flex;gap:1em;padding:1.2em 4.4em 2.6em;overflow:hidden}
+.c{flex:none;width:9.4em;height:14em;border-radius:1.1em!important;background-size:cover!important;background-position:center!important;filter:brightness(.72);transition:width .5s var(--out),filter .25s,transform .25s var(--out)}
+.c:hover{filter:none;transform:translateY(-.4em)}
+.c.on{width:24em;filter:none;box-shadow:inset 0 0 0 .22em var(--text);transform:none}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:1.2em;padding:1em 4.4em 3em;overflow:auto}
+.grid .c{width:auto;height:auto;aspect-ratio:2/3;filter:none}
+.stats{padding:0 4.4em 6em}
+.stats .list{width:auto;font-size:1.5em}
+.pop{position:absolute!important;left:50%;top:5em;transform:translateX(-50%);padding:.8em 1.6em;border-radius:3em;background:rgba(22,26,37,.95);border:1px solid var(--line);font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.pop.show{opacity:1}
+.hint{margin-top:18px;text-align:center;color:#8c94aa;font-size:13px}
+@media(max-width:700px){.demo{aspect-ratio:4/5;transform:none}.ui{font-size:3.1cqw}.bar{padding:1em 1.2em 0}.bar strong span{display:none}.hello{padding:.14em .41em;font-size:2.9em}.now{padding:0 1.2em}.now h3{font-size:2.6em}.now .list{display:none}.tabs{padding:1.4em 1.2em 0;gap:1.1em;font-size:1em;white-space:nowrap;overflow:auto}.tabs .dice{margin:0}.row{padding:1em 1.2em 1.6em;overflow-x:auto}.grid{grid-template-columns:repeat(3,1fr);padding:1em 1.2em}.stats{padding:0 1.2em 2em}}
+.stores{margin-top:clamp(72px,9vw,120px);border-block:1px solid var(--line);overflow:hidden;white-space:nowrap;padding:18px 0}
+.stores div{display:inline-flex;animation:slide 40s linear infinite}
+.stores span{font:italic 700 24px Barlow,sans-serif;text-transform:uppercase;color:#6d7590;padding:0 28px}
+@keyframes slide{to{transform:translateX(-50%)}}
+.feature{display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:clamp(32px,6vw,88px);margin-top:clamp(96px,12vw,170px)}
+.feature:nth-of-type(even)>div:first-child{order:2}
+.feature p{margin-top:18px;color:var(--dim)}
+.feature h2:after{content:"";display:block;width:64px;height:6px;margin-top:16px;background:var(--c,var(--blue));transform:skewX(-20deg)}
+.fan{position:relative;height:360px}
+.fan figure{position:absolute;left:50%;top:30px;width:200px;height:300px;margin-left:-100px;border-radius:18px;background-size:cover;box-shadow:0 30px 60px rgba(0,0,0,.6);transform:translateX(var(--x,0)) rotate(var(--r,0deg));transition:transform .5s var(--out)}
+.fan figure:nth-child(1){--x:-165px;--r:-10deg}.fan figure:nth-child(3){--x:165px;--r:10deg}
+.fan figure:nth-child(3) figcaption{left:auto;right:14px}.fan figure:nth-child(2){z-index:1;top:14px}
+.fan figcaption{position:absolute;left:14px;bottom:-14px;padding:3px 14px;background:var(--blue);color:var(--ink);font:italic 900 17px Barlow,sans-serif;text-transform:uppercase;white-space:nowrap;transform:skewX(-10deg)}
+.fan:hover figure:nth-child(1){--x:-195px;--r:-13deg}.fan:hover figure:nth-child(3){--x:195px;--r:13deg}
+.hours>b{display:block;font:italic 900 64px/1 Barlow,sans-serif;color:var(--blue);margin-bottom:18px}
+.hours>b i{font-size:22px;color:var(--dim);margin-left:10px}
+.hours .line{font-size:16px;padding:8px 0}
+.hours .line u{height:8px;margin-top:6px;transition:transform 1s var(--out)}
+.js .rise:not(.in) .line u{transform:scaleX(0)}
+.center{text-align:center;margin-top:clamp(96px,12vw,170px)}
+.center>p{margin:18px auto 0;max-width:560px;color:var(--dim)}
+.perf{display:grid;grid-template-columns:repeat(3,1fr);margin-top:56px;border-block:1px solid var(--line)}
+.perf div{padding:34px 8px 30px}
+.perf b{display:block;font:italic 900 clamp(40px,6vw,76px)/1 Barlow,sans-serif;white-space:nowrap}
+.perf span{display:block;margin-top:8px;color:var(--dim);font-size:14px;font-weight:700}
+.fine{margin-top:14px;color:#8c94aa;font-size:13px}
+.list2{display:grid;grid-template-columns:repeat(3,1fr);gap:0 40px;margin-top:48px;text-align:left}
+.list2 div{padding:22px 0;border-top:1px solid var(--line)}
+.list2 h3{font:italic 900 23px/1.1 Barlow,sans-serif;text-transform:uppercase}
+.list2 p{margin-top:6px;color:var(--dim);font-size:15px}
+.end{text-align:center;margin-top:clamp(120px,14vw,200px)}
+.end p{margin:18px auto 30px;color:var(--dim);max-width:520px}
+footer{margin-top:120px;border-top:1px solid var(--line);padding:28px 0 48px;color:#8c94aa;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}
+footer span{margin-right:auto}
+.js .rise{opacity:0;transform:translateY(46px);transition:opacity .8s var(--out),transform .8s var(--out)}
+.js .rise.in{opacity:1;transform:none}
+@media(max-width:520px){.list2{grid-template-columns:1fr}}
+@media(max-width:820px){.perf,.list2{grid-template-columns:1fr 1fr}.fan{transform:scale(.72)}.feature{grid-template-columns:1fr}.feature:nth-of-type(even)>div:first-child{order:0}header .wrap a:not(.brand):not(.btn){display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}.js .rise{opacity:1;transform:none}.demo{transform:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="#"><img src="img/logo.png" alt="">Launched</a>
+  <a href="#features">Features</a>
+  <a href="https://github.com/404twillCODE/Launched">GitHub</a>
+  <a class="btn" href="#download">Download</a>
+</div></header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <h1>All your games.<br><span class="grad">One place.</span></h1>
+      <p class="lead">Launched is a free game launcher for Windows. It finds what you already own, from every store, and gets you playing.</p>
+      <a class="btn" href="https://github.com/404twillCODE/Launched/releases/latest">Download for Windows</a>
+      <p class="note">Free. No account. Windows 10 and 11. <a href="https://github.com/404twillCODE/Launched/releases" style="text-decoration:underline">Try the version 2 preview</a></p>
+    </div>
+    <div class="stage">
+      <div class="demo" aria-label="Try the home screen, with made-up games"></div>
+      <p class="hint">Go on, click around. These games are made up.</p>
+    </div>
+  </section>
+
+  <div class="stores" aria-label="Works with Steam, Epic Games, Xbox, GOG, Ubisoft Connect, EA, Battle.net, Rockstar, Riot, Amazon Games, itch.io and emulators"><div aria-hidden="true"></div></div>
+
+  <div class="wrap" id="features">
+    <section class="feature rise">
+      <div><h2>Know what to play</h2><p>Jump back into last night's game, dust one off, or finally start something you never opened. Can't decide? Surprise me picks for you.</p></div>
+      <div class="fan"></div>
+    </section>
+    <section class="feature rise" style="--c:var(--violet)">
+      <div><h2>See where the hours went</h2><p>Your total, your most played games and the size of your library, right on the home screen. Nothing to click.</p></div>
+      <div class="hours"></div>
+    </section>
+
+    <section class="center rise">
+      <h2>Stays out of <span class="grad">the way</span></h2>
+      <p>Built in Rust to be light, so your PC spends its power on the game.</p>
+      <div class="perf">
+        <div><b>0.4 s</b><span>to open</span></div>
+        <div><b>~0%</b><span>processor use when idle</span></div>
+        <div><b>7 MB</b><span>app size</span></div>
+      </div>
+      <p class="fine">Measured on an early version 2 preview with 180 games, on a 16-thread gaming PC.</p>
+    </section>
+
+    <section class="center rise">
+      <h2>And the rest</h2>
+      <div class="list2">
+        <div><h3>Big Picture</h3><p>A couch view you can drive with a controller.</p></div>
+        <div><h3>Playtime</h3><p>Records your hours and keeps launcher totals separate.</p></div>
+        <div><h3>Your artwork</h3><p>Swap any cover or background for your own.</p></div>
+        <div><h3>Any game</h3><p>Add portable games, emulators or anything else by hand.</p></div>
+        <div><h3>Portable</h3><p>Run it from a drive, with your library beside it.</p></div>
+        <div><h3>Private</h3><p>No telemetry, no account, and game files are never touched.</p></div>
+      </div>
+    </section>
+
+    <section class="end rise" id="download">
+      <h2>Ready to <span class="grad">play?</span></h2>
+      <p>Get the installer or the portable zip from the latest release. Already using Launched? It updates from inside the app.</p>
+      <a class="btn" href="https://github.com/404twillCODE/Launched/releases/latest">Download for Windows</a>
+    </section>
+  </div>
+</main>
+
+<footer><div class="wrap"><span>Launched. MIT licensed.</span><a href="https://github.com/404twillCODE/Launched">Source</a><a href="https://github.com/404twillCODE/Launched/releases">All releases</a></div></footer>
+
+<script>
+document.documentElement.classList.add('js');
+const names=['Steam','Epic Games','Xbox','GOG','Ubisoft','EA','Battle.net','Rockstar','Riot','Amazon','itch.io','Emulators'];
+document.querySelector('.stores div').innerHTML=[...names,...names].map(n=>`<span>${n}</span>`).join('');
+const GAMES=[['Starfall Frontier',68,212,'Steam','today'],['Hollow Harbor',145,96,'Epic Games','yesterday'],['Neon Drift',205,71,'Steam','3 days ago'],['Ember Keep',275,44,'GOG','last week'],['Tidebound',335,38,'Steam','last month'],['Iron Orchard',48,27,'Xbox','in March'],['Skyline Couriers',120,19,'Ubisoft','last year'],['Mossway',185,0,'Steam','never'],['Orbital Nine',250,0,'Epic Games','never'],['Paper Kingdoms',20,6,'GOG','last year'],['Cinder Road',8,3,'EA','last year'],['Glass Summit',300,0,'Steam','never']];
+// every picture here is drawn on the spot, so it stays sharp at any size
+const art=(h,w=400,v=600,label='')=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${v}' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x2='0' y2='1'><stop stop-color='hsl(${h},60%,48%)'/><stop offset='1' stop-color='hsl(${h+60},70%,10%)'/></linearGradient></defs><rect width='${w}' height='${v}' fill='url(#g)'/><circle cx='${w*.68}' cy='${v*.3}' r='${Math.min(w,v)*.2}' fill='hsl(${h+30},90%,80%)' opacity='.75'/><path d='M0 ${v*.62}L${w*.22} ${v*.5}L${w*.45} ${v*.66}L${w*.7} ${v*.55}L${w} ${v*.68}V${v}H0z' fill='hsl(${h+40},55%,24%)'/><path d='M0 ${v*.78}L${w*.3} ${v*.68}L${w*.55} ${v*.82}L${w*.8} ${v*.7}L${w} ${v*.8}V${v}H0z' fill='hsl(${h+50},55%,13%)'/>${label?`<text x='50%' y='${v*.91}' text-anchor='middle' font-family='sans-serif' font-style='italic' font-weight='900' font-size='${w*.1}' fill='white'>${label.toUpperCase()}</text>`:''}</svg>`)}")`;
+const cover=i=>art(GAMES[i][1],400,600,GAMES[i][0]);
+const COL=['#6ea8ff','#b78bff','#5eead4','#f2a93b','#8c94aa'];
+const hoursHtml=()=>{const top=GAMES.slice(0,4).map(g=>[g[0],g[2]]),total=GAMES.reduce((a,g)=>a+g[2],0);top.push(['All other games',total-top.reduce((a,t)=>a+t[1],0)]);
+  return `<b>${total}<i>hours played</i></b>`+top.map((t,i)=>`<div class="line"><span>${t[0]}</span><span>${t[1]} h</span><u style="width:${t[1]/total*100}%;background:${COL[i]}"></u></div>`).join('')};
+
+const SHELVES=[['Jump back in',[0,1,2,3,4,5,6]],['Dust one off',[4,5,6,9,10]],['Never played',[7,8,11]],['Most played',[0,1,2,3,4,5,6,9]]];
+const demo=document.querySelector('.demo'),favs=new Set();
+let page='Play',shelf=0,game=0,spin;
+function draw(){
+  const g=GAMES[game];
+  const card=i=>`<button class="c ${i===game&&page==='Play'?'on':''}" data-g="${i}" aria-label="${GAMES[i][0]}" style='background-image:${cover(i).replace(/'/g,'%27')}'></button>`;
+  const body=page==='Library'?`<div class="grid">${GAMES.map((_,i)=>card(i)).join('')}</div>`:page==='Statistics'?`<div class="stats"><div class="list">${hoursHtml()}</div></div>`:
+  `<div class="now"><div><h3>${g[0]}</h3><small>${g[3]} &middot; ${g[2]} h &middot; ${g[4]==='never'?'Never played':'Played '+g[4]}</small><button class="go" data-do="play">&#9654;&nbsp; Play</button><button class="fav ${favs.has(game)?'on':''}" data-do="fav" aria-label="Favorite">${favs.has(game)?'&#9829;':'&#9825;'}</button></div><div class="list">${hoursHtml()}</div></div>
+   <div class="tabs">${SHELVES.map((x,i)=>`<button class="${i===shelf?'on':''}" data-s="${i}">${x[0]}</button>`).join('')}<button class="dice" data-do="dice"><i class="die"></i> Surprise me</button></div>
+   <div class="row">${SHELVES[shelf][1].map(card).join('')}</div>`;
+  demo.querySelector('.view').innerHTML=body;
+  demo.querySelector('.bg').style.backgroundImage=art(g[1],1600,1000);
+  demo.querySelector('.hello').hidden=page!=='Play';
+  demo.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
+}
+demo.innerHTML=`<div class="ui"><div class="bg"></div><div class="bar"><strong><img src="img/logo.png" alt=""><span>Launched</span></strong>${['Play','Library','Statistics'].map(p=>`<button data-p="${p}">${p}</button>`).join('')}</div><div class="hello">Evening, <span class="grad">Player.</span></div><div class="view" style="display:flex"></div><div class="pop" role="status"></div></div>`;
+let popping;
+function pop(t){const p=demo.querySelector('.pop');p.textContent=t;p.classList.add('show');clearTimeout(popping);popping=setTimeout(()=>p.classList.remove('show'),1600)}
+demo.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  clearInterval(spin);
+  if(b.dataset.p){page=b.dataset.p;draw()}
+  else if(b.dataset.s){shelf=+b.dataset.s;game=SHELVES[shelf][1][0];draw()}
+  else if(b.dataset.g){game=+b.dataset.g;if(page==='Library'){page='Play';shelf=Math.max(0,SHELVES.findIndex(x=>x[1].includes(game)))}draw()}
+  else if(b.dataset.do==='play')pop('Launching '+GAMES[game][0]+'… (just a demo)');
+  else if(b.dataset.do==='fav'){favs.has(game)?favs.delete(game):favs.add(game);draw()}
+  else{const pool=SHELVES[shelf][1];let n=0;spin=setInterval(()=>{game=pool[(pool.indexOf(game)+1)%pool.length];draw();if(++n>7){clearInterval(spin);pop('Tonight: '+GAMES[game][0])}},110)}
+});
+draw();
+document.querySelector('.fan').innerHTML=[['Dust one off',4],['Jump back in',0],['Never played',8]].map(([t,i])=>`<figure role="img" aria-label="${t}: ${GAMES[i][0]}"><figcaption>${t}</figcaption></figure>`).join('');
+document.querySelectorAll('.fan figure').forEach((f,i)=>f.style.backgroundImage=art(GAMES[[4,0,8][i]][1]));
+document.querySelector('.hours').innerHTML=hoursHtml();
+const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');seen.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rise').forEach(e=>seen.observe(e));
+// the preview lies back and straightens as you scroll to it
+const tilt=()=>demo.style.setProperty('--tilt',Math.max(0,9-scrollY/40)+'deg');
+addEventListener('scroll',tilt,{passive:true});tilt();
+</script>
+</body>
+</html>

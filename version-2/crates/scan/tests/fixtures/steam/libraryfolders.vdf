@@ -1,0 +1,26 @@
+"libraryfolders"
+{
+	"0"
+	{
+		"path"		"{ROOT}\\Steam"
+		"label"		""
+		"contentid"		"1111111111111111111"
+		"totalsize"		"0"
+		"apps"
+		{
+			"228980"		"1000"
+		}
+	}
+	"1"
+	{
+		"path"		"{ROOT}\\SteamLibrary"
+		"label"		""
+		"contentid"		"2222222222222222222"
+		"totalsize"		"2000000000000"
+		"apps"
+		{
+			"400100"		"52428800"
+			"400200"		"1048576"
+		}
+	}
+}

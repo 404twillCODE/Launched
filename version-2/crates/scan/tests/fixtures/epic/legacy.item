@@ -1,0 +1,14 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": false,
+	"LaunchCommand": "",
+	"LaunchExecutable": "Binaries/Win64/Tidewater.exe",
+	"AppName": "Tidewater",
+	"AppCategories": [ "public", "games", "applications" ],
+	"DisplayName": "Tidewater",
+	"InstallLocation": "{ROOT}\\Tidewater",
+	"InstallSize": 1234567,
+	"CatalogNamespace": "tidens",
+	"CatalogItemId": "tideitem",
+	"MainGameAppName": "Tidewater"
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DiPManifest version="4.0">
+  <gameTitles>
+    <gameTitle locale="de_DE">Sturmfront</gameTitle>
+    <gameTitle locale="en_US">Stormfront</gameTitle>
+  </gameTitles>
+  <runtime>
+    <launcher>
+      <filePath>[HKEY_LOCAL_MACHINE\SOFTWARE\Example Games\Stormfront\Install Dir]Stormfront.exe</filePath>
+    </launcher>
+  </runtime>
+</DiPManifest>

@@ -1,0 +1,7 @@
+{"version":1,"writtenAt":"2026-01-02T03:04:05Z","entries":5}
+{"installationId":"AAA1","complete":false,"dir":"{ROOT}\\Paper Crane","platform":"Windows","namespace":"ns1","itemId":"item1","artifactId":"art1","launchExecutable":"PaperCrane.exe"}
+{"installationId":"AAA1","complete":true,"dir":"{ROOT}\\Paper Crane","platform":"Windows","namespace":"ns1","itemId":"item1","artifactId":"art1","launchExecutable":"PaperCrane.exe"}
+{"installationId":"BBB2","complete":true,"dir":"{ROOT}\\Paper Crane","platform":"Windows","namespace":"ns1","itemId":"dlc","artifactId":"dlcart","parentInstallationId":"AAA1","launchExecutable":""}
+{"installationId":"CCC3","complete":true,"dir":"{ROOT}\\Gone Away","platform":"Windows","namespace":"ns3","itemId":"item3","artifactId":"art3","launchExecutable":""}
+{"installationId":"DDD4","complete":true,"dir":"{ROOT}\\Orbit Rush","platform":"Windows","namespace":"ns4","itemId":"item4","artifactId":"OrbitRush","launchExecutable":"Bin/Orbit.exe"}
+not json at all

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launched</title>
+<link rel="preload" href="fonts/Barlow-BlackItalic.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/manrope-2.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="bg"><div id="world"></div></div>
+<main>
+  <header data-tauri-drag-region></header>
+  <div id="home">
+    <section class="top"><h1></h1><div class="say"><span class="go"><i></i><i></i><i></i></span><p class="sub"></p></div></section>
+    <div class="spacer"></div>
+    <section class="lower"><div class="info"><div class="title"></div><div class="meta"></div><div class="actions"></div></div><aside class="hoursbox" aria-label="Where your hours went"></aside></section>
+    <div class="shelves"></div>
+    <div class="rail"><i class="probe"></i><div class="track"></div></div>
+    <div class="hints"></div>
+  </div>
+  <section class="page" id="page" hidden></section>
+</main>
+<div class="veil" id="search" hidden><div class="panel" role="dialog" aria-label="Search"><label class="find"></label><div class="hits" role="listbox"></div></div></div>
+<div class="veil sheet" id="sheet" hidden></div>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
