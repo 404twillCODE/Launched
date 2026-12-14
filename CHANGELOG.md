@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-14
+
+### Fixed
+- The game art behind the Play together room no longer disappears when the launcher refreshes underneath.
+
 ## [2.0.0] - 2026-12-14
 
 Version 2 is the release now. Version 1 updates to it by itself, and the library, hours and artwork come across.

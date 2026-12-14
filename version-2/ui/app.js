@@ -281,7 +281,8 @@ function settle(first){
   if(!g)return;
   if(rush){rush=false;$('.track').classList.remove('rush')}
   if(!spinning&&g.bg){const w=R.nodes.get(sel)?.querySelector('.wide');if(w&&!w.getAttribute('src'))w.src=art('w',g)}
-  if(!spinning)backdrop(g);
+  // an open Play together room owns the background; a refresh here must not paint over it
+  if(!spinning&&!document.body.classList.contains('tg-inroom'))backdrop(g);
   $('.play').innerHTML=IC.play+(g.secs?'Play':'Start playing');
   $('.heart').classList.toggle('on',g.fav);
   const title=$('.title');
