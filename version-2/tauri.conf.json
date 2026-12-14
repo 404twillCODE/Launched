@@ -1,6 +1,6 @@
 {
   "productName": "Launched",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "identifier": "app.launched.v2",
   "build": {
     "frontendDist": "ui"

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-14
+
+### Added
+- Play together is on: make a group, friends join with a code, and a game you all have is picked.
+
+### Fixed
+- Background art is no longer blurred on wide windows.
+
 ## [1.9.0] - 2026-12-14
 
 A preview of version 2.

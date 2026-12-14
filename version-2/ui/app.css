@@ -19,12 +19,11 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #bg{position:absolute;inset:0;overflow:hidden}
 #world{position:absolute;inset:-24px;transform:translate3d(var(--px,0px),var(--py,0px),0)}
 #world div{position:absolute;inset:0;background-size:cover;background-position:center 22%;will-change:opacity,transform}
-/* artwork that is not wide (a portrait cover, a small picture): shown whole, over a blur of itself */
-#world .whole{background:#0a0c12}
+/* artwork that does not fill the window as it is: shown sharp over the plain background */
+#world .whole{background:var(--ink)}
 #world .whole i{position:absolute;inset:0;background-repeat:no-repeat}
-#world .whole .soft{inset:-60px;background-size:cover;background-position:center;filter:blur(42px) brightness(.55) saturate(1.2)}
 #world .whole .sharp{inset:auto;right:0;background-size:100% 100%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%),linear-gradient(180deg,transparent,#000 16%,#000 76%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 42%),linear-gradient(180deg,transparent,#000 16%,#000 76%,transparent);mask-composite:intersect}
-#world .whole .sharp.full{left:0;top:0;-webkit-mask-image:linear-gradient(180deg,#000 66%,transparent);mask-image:linear-gradient(180deg,#000 66%,transparent)}
+#world .whole .sharp.full{left:50%;top:0;transform:translateX(-50%);-webkit-mask-image:linear-gradient(180deg,#000 66%,transparent);mask-image:linear-gradient(180deg,#000 66%,transparent)}
 #bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,12,18,.85),rgba(10,12,18,.3) 52%,rgba(10,12,18,.05)),linear-gradient(0deg,var(--ink) 5%,rgba(10,12,18,.82) 30%,transparent 62%),linear-gradient(180deg,rgba(10,12,18,.9),rgba(10,12,18,.58) 20%,transparent 46%)}
 
 main{position:relative;height:100%;display:flex;flex-direction:column}

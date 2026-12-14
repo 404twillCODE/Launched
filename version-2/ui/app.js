@@ -140,9 +140,9 @@ function pickTab(group,attr,k){
 
 /* ---------- backdrop ---------- */
 let wanted,loading=null;
-// How a picture covers the window. Wide art close to the window's shape fills it; anything
-// else (a portrait cover, a narrow or small picture) is shown whole at the right, over a
-// soft haze, instead of being blown up and cropped.
+// How a picture covers the window. Wide art close to the window's shape fills it. Other wide
+// art spans the width and fades out below; anything taller is shown whole at the right.
+// Nothing is blurred.
 function fit(img){
   const w=img.naturalWidth,h=img.naturalHeight;
   if(!w||!h)return 'fill';
@@ -165,14 +165,18 @@ async function backdrop(g){
     if(shown){
       if(fit(img)==='fill')layer.style.backgroundImage=`url(${src})`;
       else{
-        // soft, blurred and dimmed across the window; the picture itself, never enlarged,
-        // at the right (left out when it is too small to be worth showing)
-        layer.className='whole';
-        // contained and never enlarged; too small to be worth showing sharp, it stays a blur
-        const k=Math.min(1,innerWidth/img.naturalWidth,innerHeight/img.naturalHeight),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
-        // full-width art sits against the top; anything narrower at the right, its edges faded out
-        const full=w>=innerWidth*.97;
-        layer.innerHTML=`<i class="soft" style="background-image:url(${src})"></i>${h>=innerHeight*.4?`<i class="sharp${full?' full':''}" style="background-image:url(${src});${full?`height:${Math.round((innerWidth+48)*h/w)}px`:`width:${w}px;height:${h}px;top:calc(50% - ${h/2}px)`}"></i>`:''}`;
+        const ar=img.naturalWidth/img.naturalHeight;
+        // never a small picture stretched into a smear: those get the plain colour glow below
+        const k=Math.min(1,innerHeight/img.naturalHeight),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+        if(ar>=1.6?img.naturalWidth<900:h<innerHeight*.4)shown=false;
+        else{
+          layer.className='whole';
+          // wide art spans the window, never under three quarters of its height, and fades into
+          // the dark below (sized by CSS, so it follows the window); taller art sits at the right
+          layer.innerHTML=ar>=1.6
+            ?`<i class="sharp full" style="background-image:url(${src});width:max(100%,${(75*ar).toFixed(1)}vh);aspect-ratio:${ar.toFixed(4)}"></i>`
+            :`<i class="sharp" style="background-image:url(${src});width:${w}px;height:${h}px;top:calc(50% - ${h/2}px)"></i>`;
+        }
       }
     }
   }

@@ -32,7 +32,7 @@ Get either one from the [releases page](https://github.com/404twillCODE/Launched
 * **For you:** games you might like, with prices. Off until you turn it on.
 * **Also:** first-run setup, themes, Big Picture with controller support, emulators, artwork downloads, tray quick launch, backups and in-app updates.
 
-Play together (compare libraries with friends and pick a game) is built but switched off until its server is set up.
+**Play together:** make a group, friends join with a code, and a game you all have is picked at random.
 
 ![Right-click menu on a game](website/img/menu.jpg)
 
@@ -45,7 +45,7 @@ Play together (compare libraries with friends and pick a game) is built but swit
 
 ## Install
 
-The version 2 preview is on the [releases page](https://github.com/404twillCODE/Launched/releases): run the setup program, or unzip the portable zip and run `launched.exe`. It brings your version 1 library with it.
+The version 2 preview is on the [releases page](https://github.com/404twillCODE/Launched/releases): run the setup program, which brings your version 1 library with it, or unzip the portable zip and run `launched.exe` for a copy that keeps to itself.
 
 Get version 1 from the [latest release](https://github.com/404twillCODE/Launched/releases/latest):
 

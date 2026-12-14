@@ -17,4 +17,4 @@ pub use matching::{store_ids, StoreIds};
 /// Where groups are hosted: the one setting that turns Play together on. While it is empty
 /// the app shows nothing of the feature. Set it to the deployed `wss://` address (see
 /// `server/README.md`), or to `ws://127.0.0.1:8787` to try it against `wrangler dev`.
-pub const SERVER: &str = "";
+pub const SERVER: &str = "wss://launched-together.404twillcode.workers.dev";

@@ -5,7 +5,7 @@
 ; Launched 1 installer, so this setup upgrades an existing Launched 1 install in place.
 ; Never change them.
 #ifndef AppVersion
-  #define AppVersion "1.9.0"
+  #define AppVersion "1.9.1"
 #endif
 #ifndef AppExe
   #define AppExe "..\target\release\launched.exe"
