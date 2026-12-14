@@ -1667,7 +1667,7 @@ dependencies = [
 
 [[package]]
 name = "launched"
-version = "1.9.1"
+version = "2.0.0"
 dependencies = [
  "art-fetch",
  "discover",

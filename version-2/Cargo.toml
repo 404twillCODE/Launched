@@ -1,6 +1,6 @@
 [package]
 name = "launched"
-version = "1.9.1"
+version = "2.0.0"
 edition = "2021"
 rust-version = "1.93"
 description = "A fast, quiet game launcher for Windows"

@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-14
+
+Version 2 is the release now. Version 1 updates to it by itself, and the library, hours and artwork come across.
+
+### Changed
+- Play together opens as a small menu under its button. A group takes the whole window, with the game's artwork behind the table and your games shown as covers.
+
+### Since version 1
+- A new home screen, games found automatically, Play together, Free up space, Steam updates, Your week, For you and first-run setup.
+
 ## [1.9.1] - 2026-12-14
 
 ### Added

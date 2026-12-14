@@ -1420,7 +1420,7 @@ function togetherInit(){
     if(!on||typeof Together==='undefined')return;
     TG=true;
     await Together.init({invoke,listen:(name,fn)=>TAURI.event.listen(name,fn),games:()=>GAMES,play,
-      name:()=>NAME,cover:g=>cover(g,true,true),coverUrl:g=>g.cover?art('c',g)+'&cors=1':null,
+      name:()=>NAME,motion,backdrop:g=>{if(g)backdrop(g);else{wanted=null;const b=view==='details'?DT.g:items[sel];if(b)backdrop(b)}},cover:g=>cover(g,true,true),coverUrl:g=>g.cover?art('c',g)+'&cors=1':null,
       on:()=>pref('together_on')!==false,
       onOpen:()=>{closeSearch();closeSheet();closeMenu()}});
     if(view==='settings'){$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange)}

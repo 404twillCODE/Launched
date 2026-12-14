@@ -9,17 +9,17 @@ A fast, private game launcher for Windows. No account, no telemetry, no price.</
 
 ![Launched 2 home screen with a demo library](website/img/home.jpg)
 
-<p align="center"><sub>Version 2, in development, shown with a made-up demo library.</sub></p>
+<p align="center"><sub>Shown with a made-up demo library.</sub></p>
 
 ## Two versions
 
 | | Version 1 | Version 2 |
 | --- | --- | --- |
-| Status | **Stable** | Preview, released as 1.9 |
+| Status | No longer developed | **Current** |
 | Built with | Rust and egui | Rust and Tauri |
 | Code | [`version-1/`](version-1) | [`version-2/`](version-2) |
 
-Get either one from the [releases page](https://github.com/404twillCODE/Launched/releases). Version 1 does not update itself to a preview.
+Version 1 updates itself to version 2. Older builds stay on the [releases page](https://github.com/404twillCODE/Launched/releases).
 
 ## What version 2 does
 
@@ -45,9 +45,7 @@ Get either one from the [releases page](https://github.com/404twillCODE/Launched
 
 ## Install
 
-The version 2 preview is on the [releases page](https://github.com/404twillCODE/Launched/releases): run the setup program, which brings your version 1 library with it, or unzip the portable zip and run `launched.exe` for a copy that keeps to itself.
-
-Get version 1 from the [latest release](https://github.com/404twillCODE/Launched/releases/latest):
+Get it from the [latest release](https://github.com/404twillCODE/Launched/releases/latest). The setup program brings a version 1 library with it; the portable zip keeps to itself.
 
 | File | What it is |
 | --- | --- |
@@ -71,7 +69,7 @@ Version 1:
 cd Launched\version-1; cargo run --release -p launched-app
 ```
 
-Version 2 (on the `rebuild/version-2` branch until it is merged):
+Version 2:
 
 ```powershell
 cd Launched\version-2; cargo run --release

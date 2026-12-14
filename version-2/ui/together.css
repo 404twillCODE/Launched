@@ -1,58 +1,91 @@
-/* Play together. Builds on app.css: .veil, .panel, .round, .pill, .sw, .note */
+/* Play together. Builds on app.css: .pill, .round, .sw, .note, .face
+   No group: a small menu under the header button. In a group: the whole page below the header. */
 .tg-button{position:relative}
 .tg-button.on:after{content:"";position:absolute;right:1px;top:1px;width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px var(--ink)}
-#tg{padding-top:clamp(40px,7vh,90px)}
-.tg-panel{width:min(980px,94vw);max-height:84vh;padding:22px 24px;gap:14px;overflow:auto}
-.tg-head{display:flex;align-items:center;justify-content:space-between}
-.tg-head h3{font:italic 800 34px/1 Barlow,sans-serif;text-transform:uppercase}
-.tg-panel h4{font-size:13px;font-weight:800;color:var(--dim)}
-.tg-lead{color:var(--dim);max-width:56ch;line-height:1.55}
-.tg-label{display:flex;flex-direction:column;gap:6px;max-width:300px;color:var(--faint);font-weight:700;font-size:12px}
+.tg-button[hidden]{display:none}
+#tg{position:fixed;z-index:8;color:var(--text)}
+#tg button:disabled{opacity:.4;cursor:default}
 .tg-input{height:36px;padding:0 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line);color:var(--text);font:600 14px Manrope,sans-serif;min-width:0;user-select:text;-webkit-user-select:text}
 .tg-input:focus{outline:none;border-color:var(--blue)}
-.tg-enter,.tg-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--faint);font-weight:600;font-size:13px}
-.tg-code{width:150px;text-transform:uppercase;letter-spacing:.12em}
-.tg-panel button:disabled{opacity:.4;cursor:default}
-.tg-note{min-height:20px;color:var(--blue);font-weight:700;font-size:13px}
-.tg-bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.tg-codeshow{font:italic 900 28px/1 Barlow,sans-serif;letter-spacing:.08em;padding:9px 14px;border:1px dashed var(--line);border-radius:12px;user-select:text;-webkit-user-select:text}
+#tg .pill:not(.go){color:var(--text)}
+.tg-note{color:var(--blue);font-weight:700;font-size:13px}
+.tg-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* the drop-down */
+#tg[data-mode=menu]{inset:0}
+.tg-menu{position:absolute;width:300px;display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:18px;background:rgba(18,21,31,.98);border:1px solid var(--line);box-shadow:0 24px 60px #000c;transform-origin:calc(100% - 56px) 0}
+html.light .tg-menu{background:rgba(255,255,255,.98);box-shadow:0 24px 60px #0004}
+.tg-menu h4{font:italic 800 22px/1 Barlow,sans-serif;text-transform:uppercase}
+.tg-menu p:not(.tg-note){color:var(--faint);font-size:12px;line-height:1.5}
+.tg-label{display:flex;flex-direction:column;gap:6px;color:var(--faint);font-weight:700;font-size:12px}
+.tg-menu .pill.go{justify-content:center}
+.tg-enter{display:flex;gap:8px}
+.tg-code{flex:1;text-transform:uppercase;letter-spacing:.12em}
+.tg-menu .tg-note:empty{display:none}
+
+/* the room */
+#tg[data-mode=room]{inset:clamp(60px,9vh,80px) 0 0;display:flex;flex-direction:column}
+/* the launcher's pages step aside; its artwork stays, edge to edge behind the header too */
+body.tg-inroom #home,body.tg-inroom .page{visibility:hidden}
+body.tg-inroom #bg #world,body.tg-inroom #bg.dim #world{opacity:.75}
+.tg-top{display:flex;align-items:center;gap:clamp(14px,2vw,28px);flex-wrap:wrap;padding:6px var(--side) 0}
+.tg-top h2{font:italic 900 clamp(30px,min(6vh,4vw),60px)/1 Barlow,sans-serif;text-transform:uppercase;text-shadow:0 6px 22px rgba(0,0,0,.6);pointer-events:none}
+.tg-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tg-codeshow{font:italic 900 clamp(22px,3.4vh,30px)/1 Barlow,sans-serif;letter-spacing:.08em;padding:8px 14px;border:1px dashed var(--line);border-radius:12px;user-select:text;-webkit-user-select:text}
+.tg-codeshow:hover{border-color:var(--blue)}
 .tg-players{display:flex;gap:8px;flex-wrap:wrap;list-style:none}
-.tg-players li{display:flex;flex-direction:column;padding:6px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line)}
+.tg-players li{display:flex;flex-direction:column;padding:5px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line)}
 .tg-players li.ready{border-color:var(--blue)}
 .tg-players li.gone{opacity:.45}
 .tg-players small{color:var(--faint);font-size:11px;font-weight:700}
-.tg-cols{display:grid;grid-template-columns:minmax(240px,2fr) 3fr;gap:20px;min-height:0;height:44vh;flex:none}
-.tg-cols>section{display:flex;flex-direction:column;gap:10px;min-height:0}
-.tg-group{overflow:auto;padding-right:4px}
-.tg-group>*{flex:none}
-.tg-list{flex:1;overflow:auto;min-height:0}
-.tg-list label{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;cursor:pointer}
-.tg-list label:hover{background:var(--glass)}
-.tg-list input{width:16px;height:16px;accent-color:var(--blue);flex:none}
-.tg-list span{display:flex;flex-direction:column;min-width:0;font-weight:700}
-.tg-list small{color:var(--faint);font-size:11px;font-weight:600}
-.tg-list em{margin-left:auto;font-style:normal;color:var(--faint);font-size:12px;white-space:nowrap}
-.tg-switch,.tg-ready,.tg-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600;font-size:13px}
-.tg-foot .tg-switch{justify-content:flex-start}
-.tg-pick{display:flex;gap:16px;padding:16px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}
-.tg-pick.locked{border-color:var(--blue)}
-.tg-pick>div:last-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.tg-pick small{color:var(--blue);font-weight:800;font-size:12px}
-.tg-pick h4{font:italic 800 28px/1.05 Barlow,sans-serif;text-transform:uppercase;color:var(--text)}
-.tg-cover{width:120px;aspect-ratio:2/3;border-radius:10px;overflow:hidden;flex:none;position:relative}
-.tg-cover>*{width:100%;height:100%;object-fit:cover}
-.tg-shared{list-style:none;display:flex;flex-direction:column;gap:8px}
-.tg-shared li{padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
-.tg-versus{list-style:none;display:flex;flex-direction:column;gap:3px;margin-top:5px;font-size:12px}
-.tg-versus li{display:grid;grid-template-columns:minmax(80px,140px) 1fr 62px;gap:10px;align-items:center;padding:0;border:0}
+.tg-end{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tg-end .round svg{width:14px;height:14px}
+.tg-stage{position:relative;flex:1;min-height:200px}
+.tg-table{position:absolute;inset:0}
+.tg-table.tb{position:absolute;min-height:0;background:radial-gradient(34% 60% at 50% 62%,rgba(5,7,12,.6),transparent 70%)}
+.tg-side{position:absolute;right:var(--side);top:50%;transform:translateY(-50%);width:min(320px,30vw);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:18px;background:rgba(12,15,23,.82);border:1px solid var(--line)}
+html.light .tg-side{background:rgba(255,255,255,.9)}
+.tg-side[hidden]{display:none}
+.tg-side small{color:var(--blue);font-weight:800;font-size:12px}
+.tg-side h4{font:italic 800 clamp(22px,3.4vh,32px)/1.05 Barlow,sans-serif;text-transform:uppercase}
+.tg-stage>.tb-custom{position:absolute;left:var(--side);top:12px;z-index:2;max-height:calc(100% - 20px);overflow:auto}
+.tg-side,.tg-stage>.tb-custom{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.tg-shelfbar{display:flex;align-items:center;gap:clamp(14px,2vw,28px);flex-wrap:wrap;padding:8px var(--side) 0}
+.tg-tabs{display:flex;gap:clamp(14px,2vw,30px)}
+.tg-tab{padding:2px 2px 8px;font:italic 800 clamp(14px,2.3vh,20px)/1.2 Barlow,sans-serif;text-transform:uppercase;color:var(--faint);border-bottom:3px solid transparent}
+.tg-tab:hover{color:var(--text)}
+.tg-tab.on{color:var(--text);border-bottom-color:var(--blue)}
+.tg-shelfbar .tg-input{width:180px}
+.tg-shelfbar .tg-note{margin-right:auto}
+.tg-go{display:flex;align-items:center;gap:10px;margin-left:auto;font-weight:700;font-size:13px;color:var(--dim)}
+.tg-row{flex:none;display:flex;gap:13px;overflow-x:auto;overflow-y:hidden;padding:16px var(--side) 8px;scrollbar-width:none;min-height:calc(clamp(150px,24vh,280px) + 24px)}
+.tg-row>p{align-self:center}
+.tg-tile{position:relative;flex:none;height:clamp(150px,24vh,280px);aspect-ratio:2/3}
+.tg-tile .face:before{opacity:.3}
+.tg-tile:hover .face,.tg-tile:focus-visible .face{transform:translateY(-6px) scale(1.03);box-shadow:0 22px 34px #000b}
+.tg-tile:hover .face:before,.tg-tile.on .face:before{opacity:0}
+.tg-tile.on .face{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--blue),0 16px 34px #000a}
+.tg-tile:focus-visible{outline:none}
+.tg-tile i{position:absolute;z-index:3;right:8px;top:8px;width:26px;height:26px;border-radius:50%;background:rgba(10,12,18,.7);border:2px solid rgba(255,255,255,.7);transition:background .2s,transform .3s var(--spring)}
+.tg-tile.on i{background:var(--blue);border-color:var(--blue);transform:scale(1.1)}
+.tg-tile.on i:after{content:"";position:absolute;left:7px;top:3px;width:6px;height:12px;border:solid #0a0c12;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.tg-row.locked .tg-tile{cursor:default}
+.tg-foot{display:flex;align-items:center;gap:24px;padding:6px var(--side) 14px;font-weight:600;font-size:13px;color:var(--faint)}
+.tg-switch{display:flex;align-items:center;gap:12px}
+.tg-versus{list-style:none;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.tg-versus li{display:grid;grid-template-columns:minmax(70px,110px) 1fr 58px;gap:10px;align-items:center}
 .tg-versus span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
 .tg-versus i{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.35) var(--w),rgba(255,255,255,.08) var(--w))}
-.tg-versus li.top i{background:linear-gradient(90deg,var(--blue) var(--w),rgba(255,255,255,.08) var(--w))}
+.tg-versus li.lead i{background:linear-gradient(90deg,var(--blue) var(--w),rgba(255,255,255,.08) var(--w))}
 .tg-versus b{text-align:right}
-.tg-acts .pill:not(.go),.tg-enter .pill:not(.go){color:var(--text)}
-.tg-stage{position:relative;flex:none}
-.tg-table{height:clamp(200px,28vh,300px)}
-.tg-cust{position:absolute;right:0;top:0;color:var(--text)}
-.tg-stage>.tb-custom{position:absolute;right:0;top:44px;z-index:2;max-height:60vh;overflow:auto}
-.tg-panel,.tg-stage>.tb-custom{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.tg-button[hidden]{display:none}
+.tg-invite{position:absolute;left:var(--side);top:50%;transform:translateY(-50%);width:min(360px,30vw);display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.tg-invite[hidden],.tg-stage:has(.tb-custom) .tg-invite{display:none}
+.tg-invite small{color:var(--blue);font-weight:800;font-size:13px}
+.tg-invite b{white-space:nowrap;font:italic 900 clamp(34px,min(6.4vh,4.4vw),76px)/1 Barlow,sans-serif;letter-spacing:.04em;text-shadow:0 6px 22px rgba(0,0,0,.7);user-select:text;-webkit-user-select:text}
+.tg-invite p{color:var(--dim);line-height:1.55;text-shadow:0 2px 10px #000}
+html.light .tg-invite b,html.light .tg-invite p{text-shadow:none}
+.tg-row{min-height:calc(clamp(150px,21vh,300px) + 24px)}
+.tg-tile{height:clamp(150px,21vh,300px)}
+/* big screens: the controls grow with them (the table already does) */
+@media (min-height:1150px) and (min-width:2200px){.tg-top,.tg-shelfbar,.tg-foot,.tg-side,.tg-invite{zoom:1.3}}
+@media (min-height:1150px) and (min-width:2200px){.tg-table .tb-pill,.tg-table .tb-reroll,.tg-stage .tb-custom{zoom:1.3}}

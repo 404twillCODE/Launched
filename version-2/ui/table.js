@@ -409,7 +409,7 @@ function mount(container, deps) {
       e = e.map((v, i) => lerp(v, fe[i], f)); t = t.map((v, i) => lerp(v, ft[i], f));
     }
     const d = Math.hypot(e[0] - t[0], e[1] - t[1], e[2] - t[2]);
-    const half = lerp(4.1, 2.1, f), tanV = Math.max(Math.tan(19.5 * Math.PI / 180), half / (d * asp));
+    const half = lerp(4.1, 2.1, f), tanV = Math.max(Math.tan(lerp(deps.fov || 19.5, 19.5, f) * Math.PI / 180), half / (d * asp));
     mPersp(R.P, 2 * Math.atan(tanV), asp, .5, 40); mLook(R.V, e, t); mMul(R.P, R.V, R.VP); R.eye = e;
   }
   function drawGL(now) {
@@ -426,9 +426,11 @@ function mount(container, deps) {
     // card
     const bob = amp * .03 * Math.sin(now * .0017), ca = cardAngle(now);
     g.bindTexture(g.TEXTURE_2D, R.cardTex);
-    mI(M); mT(M, 0, CARD_Y + bob, CARD_Z); mR(M, CARD_TILT, 0); mR(M, ca, 1); mS(M, 1, 1.34, 1);
-    draw('card', M, [1, 1, 1], 4, .5);
-    fx(fxs, 8, 0, CARD_Z + .22, .62, .38, 0, .42);
+    if (pick || rolling) {
+      mI(M); mT(M, 0, CARD_Y + bob, CARD_Z); mR(M, CARD_TILT, 0); mR(M, ca, 1); mS(M, 1, 1.34, 1);
+      draw('card', M, [1, 1, 1], 4, .5);
+      fx(fxs, 8, 0, CARD_Z + .22, .62, .38, 0, .42);
+    }
     const pa = tv(pickedAmt, now); if (pa > .01) fx(fxs, 9, 0, CARD_Z + .05, 1.1, 1.1, 0, .5 * pa * (1 + amp * .12 * Math.sin(now * .003)), CARD_GLOW);
     // soft shadows and glows
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false);

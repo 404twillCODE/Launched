@@ -141,5 +141,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Could not create the release" }
           # 1.9.x builds are previews: nobody is updated to them automatically
           if ($tag -like 'v1.9.*') { gh release edit $tag --draft=false --prerelease }
+          # 2.0.0 moves everyone off version 1: it stays a draft until checked and published by hand
+          elseif ($tag -eq 'v2.0.0') { gh release view $tag }
           else { gh release edit $tag --draft=false --latest }
           if ($LASTEXITCODE -ne 0) { throw "Could not publish the release" }
