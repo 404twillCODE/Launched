@@ -1,0 +1,45 @@
+[package]
+name = "launched-system"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+description = "Windows integration for Launched: startup entry, tray menu, close to tray, window placement, database backups, library export and import, and Discord presence"
+license = "MIT"
+publish = false
+
+
+[lib]
+name = "system"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Ready-made Tauri glue for the tray icon and window placement (module `tauri_glue`).
+tauri = ["dep:tauri"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Same version as the app, so linking this crate adds no second SQLite; `backup` is for restore.
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
+tauri = { version = "2", default-features = false, features = ["tray-icon"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+] }
+[target.'cfg(windows)'.dev-dependencies]
+# A stand-in Discord pipe server for the presence tests.
+windows-sys = { version = "0.60", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -16,3 +16,8 @@ Thumbs.db
 desktop.ini
 /screenshots/_tmp/
 **/installer/Output
+
+version-2/dist/
+version-2/installer/MicrosoftEdgeWebview2Setup.exe
+server/.dev.vars
+.dev.vars

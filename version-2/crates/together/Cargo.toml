@@ -1,0 +1,27 @@
+[package]
+name = "launched-together"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+description = "Play together for Launched: groups, game matching and a shared random pick"
+license = "MIT"
+publish = false
+
+[lib]
+name = "together"
+path = "src/lib.rs"
+
+[features]
+# Commands for the app, and the reading of store ids from its library (module `commands`).
+tauri = ["dep:tauri", "dep:rusqlite"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6"], optional = true }
+# Same version as the app, so linking this crate adds no second SQLite.
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
+

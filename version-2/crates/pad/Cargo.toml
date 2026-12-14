@@ -1,0 +1,17 @@
+[package]
+name = "launched-pad"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+description = "Notices the controller Guide and Start buttons, even while another program is in front"
+license = "MIT"
+publish = false
+
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+
+[[example]]
+name = "watch"

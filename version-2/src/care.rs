@@ -315,7 +315,7 @@ pub fn space_view(shared: &Arc<Shared>) -> Result<SpaceView, String> {
         );
         installed.push(space::space::Installed {
             id: r.id,
-            title: r.game.title.clone(),
+            title: r.title.clone(),
             platform: r.game.platform.clone(),
             path: Some(path),
             bytes: s.measured_at.and(s.bytes),
@@ -500,7 +500,7 @@ pub fn uninstall_plan(
     let (row, rows) = find(shared, game, install)?;
     let plan = Machine::read().plan(&row, &rows);
     let gone = matches!(probe_presence(&row, &plan), Presence::Gone(_));
-    let title = row.game.title.clone();
+    let title = row.title.clone();
     let (kind, text) = if gone {
         ("remove", format!("{title} is no longer on this PC. Launched will stop listing it; no files are touched."))
     } else {
@@ -543,7 +543,7 @@ pub fn uninstall(
     };
     if matches!(probe_presence(&row, &plan), Presence::Gone(_)) {
         gone(shared, &row);
-        return Ok(format!("{} was already uninstalled.", row.game.title));
+        return Ok(format!("{} was already uninstalled.", row.title));
     }
     // only what the user was shown and confirmed is ever carried out
     if kind != confirmed {
@@ -552,17 +552,11 @@ pub fn uninstall(
     let said = match &plan {
         Plan::Run { command, via, .. } => {
             crate::launch::run_uninstaller(command)?;
-            format!(
-                "{via} is uninstalling {}. Follow its steps.",
-                row.game.title
-            )
+            format!("{via} is uninstalling {}. Follow its steps.", row.title)
         }
         Plan::OpenLink { link, via, .. } => {
             crate::launch::open_manage_link(link)?;
-            format!(
-                "{via} is uninstalling {}. Follow its steps.",
-                row.game.title
-            )
+            format!("{via} is uninstalling {}. Follow its steps.", row.title)
         }
         Plan::InstalledApps { search, .. } => {
             crate::launch::open_manage_link(space::uninstall::INSTALLED_APPS)?;
@@ -590,7 +584,7 @@ pub fn uninstall(
             }
             drop(store);
             shared.emit("library-changed", game);
-            return Ok(format!("{} is no longer listed.", row.game.title));
+            return Ok(format!("{} is no longer listed.", row.title));
         }
     };
     // one watcher per install, however often the button is pressed
@@ -630,7 +624,7 @@ fn gone(shared: &Arc<Shared>, row: &crate::library::InstallRow) {
     }
     shared.emit(
         "uninstalled",
-        serde_json::json!({ "game": row.game_id, "title": row.game.title }),
+        serde_json::json!({ "game": row.game_id, "title": row.title }),
     );
     crate::play::refresh(shared);
 }

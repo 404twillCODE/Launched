@@ -15,11 +15,11 @@ A fast, private game launcher for Windows. No account, no telemetry, no price.</
 
 | | Version 1 | Version 2 |
 | --- | --- | --- |
-| Status | **Stable** | Preview |
+| Status | **Stable** | Preview, released as 1.9 |
 | Built with | Rust and egui | Rust and Tauri |
 | Code | [`version-1/`](version-1) | [`version-2/`](version-2) |
 
-Get either one from the [releases page](https://github.com/404twillCODE/Launched/releases). Version 1 does not update itself to the version 2 preview.
+Get either one from the [releases page](https://github.com/404twillCODE/Launched/releases). Version 1 does not update itself to a preview.
 
 ## What version 2 does
 
@@ -30,8 +30,9 @@ Get either one from the [releases page](https://github.com/404twillCODE/Launched
 * **Updates:** shows Steam games with an update waiting. Other stores cannot be checked and say so.
 * **Your week:** what you played over the last seven days.
 * **For you:** games you might like, with prices. Off until you turn it on.
+* **Also:** first-run setup, themes, Big Picture with controller support, emulators, artwork downloads, tray quick launch, backups and in-app updates.
 
-Still missing in the preview: some settings, artwork downloads for newly found games, and in-app updates.
+Play together (compare libraries with friends and pick a game) is built but switched off until its server is set up.
 
 ![Right-click menu on a game](website/img/menu.jpg)
 
@@ -44,7 +45,7 @@ Still missing in the preview: some settings, artwork downloads for newly found g
 
 ## Install
 
-The version 2 preview is a single program in a zip: unzip it and run `launched.exe`.
+The version 2 preview is on the [releases page](https://github.com/404twillCODE/Launched/releases): run the setup program, or unzip the portable zip and run `launched.exe`. It brings your version 1 library with it.
 
 Get version 1 from the [latest release](https://github.com/404twillCODE/Launched/releases/latest):
 
@@ -82,7 +83,7 @@ cd Launched\version-2; cargo run --release
 * Launched never deletes or changes game files. Uninstalling goes through the store or Windows.
 * Games are never launched through a shell.
 * Version 1 goes online only for artwork, update checks and downloads you choose.
-* Version 2 goes online only for For you, which is off until you turn it on.
+* Version 2 goes online for artwork, update checks, and For you (off until you turn it on).
 * Version 2 opens a copy of the version 1 library, never the original.
 
 ## Documentation
@@ -94,7 +95,7 @@ cd Launched\version-2; cargo run --release
 * [Known limitations](version-1/docs/KNOWN_LIMITATIONS.md)
 * [Changelog](CHANGELOG.md)
 
-Releases are built by GitHub Actions from `version-1/` when a `v*` tag is pushed.
+Releases are built by GitHub Actions when a version tag is pushed: `v1.9.x` and `v2.x.y` from `version-2/`, older lines from `version-1/`.
 
 ## License
 

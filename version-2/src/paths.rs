@@ -35,18 +35,27 @@ impl Paths {
         }
     }
 
+    /// Where this copy keeps its data and finds the Launched 1 library, decided again on
+    /// every start. The scratch overrides come first; a portable copy keeps its Launched 2
+    /// data beside the executable (never inside Launched 1's own `data` folder); the
+    /// Launched 1 library is found exactly as Launched 1 finds it (`LAUNCHED_DATA`,
+    /// `STOWAWAY_DATA`, `portable.flag`, `<exe>\data`, then `%APPDATA%`).
     pub fn resolve() -> Paths {
+        let install = self_update::layout::Install::current().ok();
         let root = match std::env::var_os(HOME_ENV) {
             Some(p) if !p.is_empty() => PathBuf::from(p),
-            _ => std::env::var_os("LOCALAPPDATA")
-                .map(PathBuf::from)
-                .unwrap_or_else(std::env::temp_dir)
-                .join("Launched")
-                .join("v2"),
+            _ => match install.as_ref().filter(|i| i.portable) {
+                Some(i) => i.dir.join("launched-v2-data"),
+                None => std::env::var_os("LOCALAPPDATA")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(std::env::temp_dir)
+                    .join("Launched")
+                    .join("v2"),
+            },
         };
         let v1_dir = match std::env::var_os(V1_ENV) {
             Some(p) => Some(PathBuf::from(p)),
-            None => default_v1_dir(),
+            None => self_update::layout::v1_data().map(|d| d.root),
         };
         Paths::at(&root, v1_dir)
     }
@@ -81,20 +90,6 @@ pub fn is_drive_path(p: &Path) -> bool {
         }
         _ => false,
     }
-}
-
-/// Launched 1 used `%APPDATA%\Launched\data` for new installs and kept older
-/// libraries in `%APPDATA%\Stowaway\data`. Prefer whichever actually has a library.
-fn default_v1_dir() -> Option<PathBuf> {
-    let appdata = PathBuf::from(std::env::var_os("APPDATA")?);
-    let candidates = [
-        appdata.join("Launched").join("data"),
-        appdata.join("Stowaway").join("data"),
-    ];
-    candidates
-        .iter()
-        .find(|d| d.join("library.db").is_file())
-        .cloned()
 }
 
 #[cfg(test)]

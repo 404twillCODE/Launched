@@ -1,0 +1,6 @@
+{
+  "games": [
+    {"platform": "xbox", "title": "Sample Racer", "minutes": 120},
+    {"platform": "gog", "external_id": "1001", "seconds": 600, "last_played": 1700000000}
+  ]
+}

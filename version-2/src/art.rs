@@ -332,6 +332,8 @@ impl Art {
                     Ok(bytes) => Response::builder()
                         .status(200)
                         .header("Content-Type", job.recipe.mime())
+                        // the page reads covers into a canvas (the Play together table)
+                        .header("Access-Control-Allow-Origin", "*")
                         .header("Cache-Control", "max-age=31536000, immutable")
                         .body(bytes.clone())
                         .unwrap_or_else(|_| not_found()),

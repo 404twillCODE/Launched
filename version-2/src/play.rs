@@ -1,4 +1,4 @@
-//! Recording play time, "Your week" and "Pick for me".
+//! Recording play time and "Your week".
 
 use crate::{library, now, settings_of, Shared};
 use serde::Serialize;

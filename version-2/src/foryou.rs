@@ -219,8 +219,17 @@ fn work_out(
     shared: &Shared,
     tag_lookup: bool,
 ) -> Result<(discover::Recommendations, Option<String>), String> {
-    let (games, steam_ids) = {
+    let (games, steam_ids, original_titles) = {
         let store = shared.store()?;
+        // a game the user renamed is still known to the stores by its own name
+        let originals: Vec<String> = store
+            .conn
+            .prepare("SELECT title FROM games WHERE removed=0 AND user_title IS NOT NULL")
+            .and_then(|mut st| {
+                st.query_map([], |r| r.get::<_, String>(0))?
+                    .collect::<rusqlite::Result<_>>()
+            })
+            .map_err(|e| e.to_string())?;
         let mut rows = store.games(false).map_err(|e| e.to_string())?;
         rows.extend(store.games(true).map_err(|e| e.to_string())?);
         let ids: Vec<(i64, Option<u32>)> = store
@@ -229,7 +238,7 @@ fn work_out(
             .into_iter()
             .map(|i| (i.game_id, i.game.steam_id()))
             .collect();
-        (rows, ids)
+        (rows, ids, originals)
     };
     let appid = |id: i64| {
         steam_ids
@@ -279,7 +288,11 @@ fn work_out(
     };
     let exclusions = discover::Exclusions {
         steam_appids: steam_ids.iter().filter_map(|(_, a)| *a).collect(),
-        titles: games.iter().map(|g| g.title.clone()).collect(),
+        titles: games
+            .iter()
+            .map(|g| g.title.clone())
+            .chain(original_titles)
+            .collect(),
     };
     // most played games known only by a genre or two: say how to do better
     let (described, looked_at) = well_described(&profile);

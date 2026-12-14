@@ -23,6 +23,8 @@ pub struct V1Install {
     pub external_id: Option<String>,
     pub steam_appid: Option<i64>,
     pub is_default: bool,
+    /// When it was installed, if Launched 1 knew.
+    pub installed_at: Option<i64>,
 }
 
 impl V1Install {
@@ -39,6 +41,8 @@ impl V1Install {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct V1Game {
+    /// Launched 1's own id (desktop shortcuts start games with `--launch <id>`).
+    pub id: i64,
     pub key: String,
     pub title: String,
     pub favorite: bool,
@@ -54,6 +58,8 @@ pub struct V1Game {
     pub genres: String,
     pub cover: Option<String>,
     pub background: Option<String>,
+    /// The background is one the user chose in Launched 1 (it then beats found art).
+    pub user_background: bool,
     pub logo: Option<String>,
     pub tags: Vec<String>,
     pub collections: Vec<String>,
@@ -102,6 +108,9 @@ const SETTINGS_KEPT: &[&str] = &[
     "import_launcher_playtime",
     "glass_clarity",
     "display_name",
+    "library_platform_order",
+    "setup_done",
+    "emulators",
 ];
 
 fn kept_settings(all: &serde_json::Value) -> Option<serde_json::Value> {
@@ -146,6 +155,12 @@ pub struct Report {
     pub added: usize,
 }
 
+/// Whether a table in Launched 1's library has a column (older libraries lack some).
+fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
+    conn.prepare(&format!("SELECT {column} FROM {table} LIMIT 0"))
+        .is_ok()
+}
+
 fn non_empty(s: Option<String>) -> Option<String> {
     s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
@@ -166,11 +181,17 @@ pub fn read_v1(conn: &Connection, art_ok: &dyn Fn(&Path) -> bool) -> rusqlite::R
     let mut installs: HashMap<i64, (u8, V1Install)> = HashMap::new();
     let mut every: HashMap<i64, Vec<V1Install>> = HashMap::new();
     {
-        let mut st = conn.prepare(
+        let mut st = conn.prepare(&format!(
             "SELECT game_id,platform,install_dir,launch_kind,launch_target,launch_args,working_dir,
-                    size_bytes,available,is_default,external_id,steam_appid
-             FROM installs WHERE status='confirmed' ORDER BY is_default DESC, id",
-        )?;
+                        size_bytes,available,is_default,external_id,steam_appid,{}
+                 FROM installs WHERE status='confirmed' ORDER BY is_default DESC, id",
+            // older Launched 1 libraries have no install dates
+            if has_column(conn, "installs", "installed_at") {
+                "installed_at"
+            } else {
+                "NULL"
+            }
+        ))?;
         let rows = st.query_map([], |r| {
             let available: bool = r.get(8)?;
             let is_default: bool = r.get(9)?;
@@ -194,6 +215,7 @@ pub fn read_v1(conn: &Connection, art_ok: &dyn Fn(&Path) -> bool) -> rusqlite::R
                     external_id: non_empty(r.get(10)?),
                     steam_appid: r.get(11)?,
                     is_default,
+                    installed_at: r.get(12)?,
                 },
             ))
         })?;
@@ -263,6 +285,7 @@ pub fn read_v1(conn: &Connection, art_ok: &dyn Fn(&Path) -> bool) -> rusqlite::R
         let local: Option<i64> = r.get(5)?;
         let imported: Option<i64> = r.get(6)?;
         games.push(V1Game {
+            id,
             key: r.get(1)?,
             title: non_empty(r.get(3)?).unwrap_or(title),
             favorite: r.get(4)?,
@@ -275,6 +298,7 @@ pub fn read_v1(conn: &Connection, art_ok: &dyn Fn(&Path) -> bool) -> rusqlite::R
             description: non_empty(r.get(10)?),
             genres: r.get::<_, Option<String>>(11)?.unwrap_or_default(),
             cover: pick(r.get(12)?, r.get(13)?),
+            user_background: non_empty(r.get(14)?).is_some_and(|p| art_ok(Path::new(&p))),
             background: pick(r.get(14)?, r.get(15)?),
             logo: pick(r.get(16)?, r.get(17)?),
             tags: tags.remove(&id).unwrap_or_default(),
@@ -360,14 +384,22 @@ pub fn apply(store: &mut Store, lib: &V1Library) -> rusqlite::Result<Report> {
         let mut carry = tx.prepare(
             "UPDATE games SET
                 favorite=MAX(favorite,(SELECT favorite FROM games WHERE id=?2)),
-                last_played=MAX(COALESCE(last_played,0),COALESCE((SELECT last_played FROM games WHERE id=?2),0))
+                last_played=MAX(COALESCE(last_played,0),COALESCE((SELECT last_played FROM games WHERE id=?2),0)),
+                user_title=COALESCE(user_title,(SELECT user_title FROM games WHERE id=?2)),
+                user_cover=COALESCE(user_cover,(SELECT user_cover FROM games WHERE id=?2)),
+                user_background=COALESCE(user_background,(SELECT user_background FROM games WHERE id=?2)),
+                user_logo=COALESCE(user_logo,(SELECT user_logo FROM games WHERE id=?2)),
+                user_args=COALESCE(user_args,(SELECT user_args FROM games WHERE id=?2)),
+                user_wd=COALESCE(user_wd,(SELECT user_wd FROM games WHERE id=?2)),
+                user_tags=COALESCE(user_tags,(SELECT user_tags FROM games WHERE id=?2)),
+                user_cols=COALESCE(user_cols,(SELECT user_cols FROM games WHERE id=?2))
              WHERE source=?1",
         )?;
         let mut upsert = tx.prepare(
             "INSERT INTO games(source,title,platform,favorite,playtime_secs,last_played,added_at,developer,
                 description,genres,size_bytes,install_dir,cover,background,logo,launch_kind,launch_target,
-                launch_args,working_dir,available,external_id,steam_appid,hidden,imported_secs,present)
-             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,1)
+                launch_args,working_dir,available,external_id,steam_appid,hidden,imported_secs,present,v1_id,v1_user_bg)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,1,?25,?26)
              ON CONFLICT(source) DO UPDATE SET
                 title=excluded.title, platform=excluded.platform, playtime_secs=excluded.playtime_secs,
                 last_played=CASE WHEN COALESCE(excluded.last_played,0) > COALESCE(games.last_played,0)
@@ -378,7 +410,8 @@ pub fn apply(store: &mut Store, lib: &V1Library) -> rusqlite::Result<Report> {
                 launch_kind=excluded.launch_kind, launch_target=excluded.launch_target,
                 launch_args=excluded.launch_args, working_dir=excluded.working_dir,
                 available=excluded.available, external_id=excluded.external_id,
-                steam_appid=excluded.steam_appid, imported_secs=excluded.imported_secs, present=1",
+                steam_appid=excluded.steam_appid, imported_secs=excluded.imported_secs, present=1,
+                v1_id=excluded.v1_id, v1_user_bg=excluded.v1_user_bg",
         )?;
         for g in &lib.games {
             let source = format!("v1:{}", g.key);
@@ -437,6 +470,8 @@ pub fn apply(store: &mut Store, lib: &V1Library) -> rusqlite::Result<Report> {
                 i.steam_appid,
                 g.hidden,
                 g.imported_secs,
+                g.id,
+                g.user_background,
             ])?;
             if is_new
                 && g.installs
@@ -455,8 +490,9 @@ pub fn apply(store: &mut Store, lib: &V1Library) -> rusqlite::Result<Report> {
         )?;
         let mut install = tx.prepare(
             "INSERT INTO installs(key,game_id,platform,title,install_dir,launch_kind,launch_target,
-                launch_args,working_dir,external_id,steam_appid,size_bytes,available,is_default,origin)
-             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,'v1')
+                launch_args,working_dir,external_id,steam_appid,size_bytes,available,is_default,origin,
+                installed_at)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,'v1',?15)
              ON CONFLICT(key) DO UPDATE SET game_id=excluded.game_id, platform=excluded.platform,
                 title=excluded.title, install_dir=excluded.install_dir, launch_kind=excluded.launch_kind,
                 launch_target=excluded.launch_target, launch_args=excluded.launch_args,
@@ -464,7 +500,8 @@ pub fn apply(store: &mut Store, lib: &V1Library) -> rusqlite::Result<Report> {
                 steam_appid=excluded.steam_appid,
                 size_bytes=COALESCE(installs.size_bytes, excluded.size_bytes),
                 available=excluded.available OR (installs.origin<>'v1' AND installs.available),
-                is_default=excluded.is_default, origin='v1'",
+                is_default=excluded.is_default, origin='v1',
+                installed_at=COALESCE(excluded.installed_at, installs.installed_at)",
         )?;
         let mut keys: HashSet<String> = HashSet::new();
         for g in &lib.games {
@@ -501,6 +538,7 @@ pub fn apply(store: &mut Store, lib: &V1Library) -> rusqlite::Result<Report> {
                     i.size_bytes,
                     i.available,
                     i.is_default,
+                    i.installed_at,
                 ])?;
             }
         }
@@ -692,7 +730,7 @@ mod tests {
                     (4,'standalone',NULL,'exe','D:/y.exe','',NULL,NULL,'review',1,1),
                     (5,'emulator',NULL,'exe','D:/Emu/emu.exe','\"D:/Roms/tiny rom.nds\"',NULL,NULL,'confirmed',1,1);
              UPDATE installs SET external_id='10', steam_appid=10 WHERE game_id=1;
-             INSERT INTO settings(key,value) VALUES('settings','{\"display_name\":\"  Sam  \",\"theme\":\"Dark\",\"steamgriddb_key\":\"secret\",\"win_rect\":[1,2,3,4]}');
+             INSERT INTO settings(key,value) VALUES('settings','{\"display_name\":\"  Sam  \",\"theme\":\"Dark\",\"steamgriddb_key\":\"secret\",\"win_rect\":[1,2,3,4],\"library_platform_order\":[\"Xbox\",\"Standalone\"]}');
              INSERT INTO tags VALUES (1,'cozy'),(1,'co-op'),(2,'retro');
              INSERT INTO collections VALUES (1,'Weekend');
              INSERT INTO collection_games VALUES (1,1);
@@ -742,6 +780,11 @@ mod tests {
         let s = lib.settings.unwrap();
         assert_eq!(s["theme"], "Dark");
         assert_eq!(s["has_artwork_key"], true);
+        // the Library's platform order is carried over as Launched 1 wrote it
+        assert_eq!(
+            s["library_platform_order"],
+            serde_json::json!(["Xbox", "Standalone"])
+        );
         assert!(s.get("steamgriddb_key").is_none());
         assert!(s.get("win_rect").is_none());
         assert!(!s.to_string().contains("secret"));
@@ -785,6 +828,80 @@ mod tests {
         assert_eq!(store.games(false).unwrap().len(), 3);
         assert_eq!(star2.tags, "co-op|cozy");
         assert_eq!(star2.cols, "Weekend");
+    }
+
+    #[test]
+    fn changes_made_in_launched_2_survive_importing_again() {
+        let v1 = fixture();
+        let mut store = Store::open_in_memory().unwrap();
+        apply(&mut store, &read_v1(&v1, &art_ok).unwrap()).unwrap();
+        let id = |store: &Store, t: &str| {
+            store
+                .games(false)
+                .unwrap()
+                .into_iter()
+                .find(|g| g.title == t)
+                .unwrap()
+                .id
+        };
+        let pebble = id(&store, "Pebble Quest");
+        crate::custom::rename(&store, pebble, Some("Pebble Quest: Mine")).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let pic = dir.path().join("p.png");
+        image::RgbImage::from_pixel(2, 3, image::Rgb([1, 2, 3]))
+            .save(&pic)
+            .unwrap();
+        let cover = crate::custom::set_art(
+            &store,
+            dir.path(),
+            pebble,
+            crate::custom::ArtKind::Cover,
+            &pic,
+        )
+        .unwrap();
+        crate::custom::set_launch(&store, pebble, Some(("-mine", ""))).unwrap();
+        crate::custom::set_labels(&store, pebble, false, &["mine".into()]).unwrap();
+        crate::custom::set_labels(&store, pebble, true, &["Couch".into()]).unwrap();
+
+        // Launched 1 changes the same things, then everything is imported again
+        v1.execute_batch(
+            "UPDATE games SET user_title='Pebble Quest DX', user_cover='C:/user/3.png' WHERE id=2;
+             UPDATE installs SET launch_args='-theirs' WHERE game_id=2;
+             INSERT INTO tags VALUES (2,'theirs');",
+        )
+        .unwrap();
+        apply(&mut store, &read_v1(&v1, &art_ok).unwrap()).unwrap();
+        {
+            let tx = store.conn.transaction().unwrap();
+            crate::library::sync_games(&tx).unwrap();
+            tx.commit().unwrap();
+        }
+
+        let g = store
+            .games(false)
+            .unwrap()
+            .into_iter()
+            .find(|g| g.id == pebble)
+            .unwrap();
+        assert_eq!(g.title, "Pebble Quest: Mine");
+        assert_eq!((g.tags.as_str(), g.cols.as_str()), ("mine", "Couch"));
+        let art = store
+            .art()
+            .unwrap()
+            .into_iter()
+            .find(|a| a.id == pebble)
+            .unwrap();
+        assert_eq!(art.cover.as_deref(), Some(cover.as_path()));
+        assert_eq!(store.launch_info(pebble).unwrap().unwrap().args, "-mine");
+
+        // and resetting goes back to what Launched 1 has now
+        crate::custom::rename(&store, pebble, None).unwrap();
+        crate::custom::set_launch(&store, pebble, None).unwrap();
+        assert_eq!(
+            store.launch_info(pebble).unwrap().unwrap().title,
+            "Pebble Quest DX"
+        );
+        assert_eq!(store.launch_info(pebble).unwrap().unwrap().args, "-theirs");
     }
 
     #[test]

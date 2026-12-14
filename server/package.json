@@ -1,0 +1,6 @@
+{
+  "name": "launched-together-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev" }
+}

@@ -1,6 +1,6 @@
 [package]
 name = "launched"
-version = "2.0.0-alpha.1"
+version = "1.9.0"
 edition = "2021"
 rust-version = "1.93"
 description = "A fast, quiet game launcher for Windows"
@@ -8,7 +8,7 @@ license = "MIT"
 publish = false
 
 [workspace]
-members = [".", "crates/space", "crates/updates", "crates/playtime", "crates/discover", "crates/scan"]
+members = [".", "crates/space", "crates/updates", "crates/playtime", "crates/discover", "crates/scan", "crates/art-fetch", "crates/history", "crates/pad", "crates/self-update", "crates/system", "crates/together"]
 
 [[bin]]
 name = "launched"
@@ -18,18 +18,26 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6", "custom-protocol"] }
+tauri = { version = "2", default-features = false, features = ["wry", "common-controls-v6", "custom-protocol", "tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 webview2-com = "0.39"
 windows-core = "0.62"
+# desktop shortcuts (IShellLinkW) and the Desktop folder
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell"] }
 space = { package = "launched-space", path = "crates/space" }
 updates = { package = "launched-updates", path = "crates/updates" }
 playtime = { path = "crates/playtime" }
 discover = { path = "crates/discover" }
 scan = { package = "launched-scan", path = "crates/scan" }
+self_update = { package = "launched-self-update", path = "crates/self-update" }
+system = { package = "launched-system", path = "crates/system", features = ["tauri"] }
+history = { package = "launched-history", path = "crates/history" }
+pad = { package = "launched-pad", path = "crates/pad" }
+art_fetch = { package = "art-fetch", path = "crates/art-fetch" }
+together = { package = "launched-together", path = "crates/together", features = ["tauri"] }
 windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_UI_Controls_Dialogs", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_Security_Authentication_Identity", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_Com", "Win32_System_Registry"] }
 
 [dev-dependencies]

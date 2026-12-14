@@ -1,0 +1,47 @@
+/* Play together: the 3D table. Loaded on demand with table.js. */
+.tb{position:relative;overflow:hidden;min-height:260px;contain:strict;isolation:isolate;
+  background:radial-gradient(58% 52% at 50% 46%,rgba(110,168,255,.17),rgba(110,168,255,.05) 55%,transparent 75%),
+             radial-gradient(40% 30% at 50% 92%,rgba(255,190,120,.08),transparent 70%)}
+.tb-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.tb-labels{position:absolute;inset:0;pointer-events:none}
+.tb-tag{position:absolute;left:0;top:0;will-change:transform;transition:opacity .3s}
+.tb-tag.out{opacity:0}
+.tb-pill{display:flex;align-items:center;gap:6px;transform:translate(-50%,-100%);white-space:nowrap;
+  padding:4px 10px 4px 8px;border-radius:999px;background:rgba(10,12,18,.66);border:1px solid var(--line,rgba(255,255,255,.13));
+  font:700 12px/1.2 Manrope,"Segoe UI",sans-serif;color:var(--text,#f3f5fb);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tb-pill b{font-weight:800;max-width:14ch;overflow:hidden;text-overflow:ellipsis}
+.tb-pill i{font-style:normal;font-weight:700;font-size:11px;color:var(--faint,#8c94aa)}
+.tb-pill i::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px;background:currentColor;opacity:.7}
+.tb-tag.ready .tb-pill i{color:#6ee7a0}
+.tb-tag.ready .tb-pill{border-color:rgba(110,231,160,.45)}
+.tb-tag.me .tb-pill{border-color:rgba(110,168,255,.55)}
+.tb-tag.me .tb-pill b::after{content:" (you)";font-weight:600;color:var(--dim,#c3c9d9)}
+.tb-center{position:absolute;left:0;top:0;will-change:transform}
+.tb-center>div{display:flex;flex-direction:column;align-items:center;gap:8px;transform:translate(-50%,0)}
+.tb-cap{text-align:center;pointer-events:none}
+.tb-cap small{display:block;font:800 10px/1 Manrope,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--faint,#8c94aa)}
+.tb-cap b{display:block;margin-top:4px;font:900 italic 22px/1.05 Barlow,Manrope,sans-serif;color:var(--text,#f3f5fb);max-width:22ch;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.tb-reroll{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:var(--glass,rgba(255,255,255,.09));
+  border:1px solid var(--line,rgba(255,255,255,.13));font:700 12px Manrope,sans-serif;transition:background .2s,transform .2s var(--out,ease)}
+.tb-reroll:hover{background:rgba(255,255,255,.16)}
+.tb-reroll:active{transform:scale(.96)}
+.tb-reroll:disabled{opacity:.5;cursor:default}
+.tb-reroll::before{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+.tb-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tb-center[hidden],.tb-reroll[hidden]{display:none}
+
+/* customiser */
+.tb-custom{display:grid;gap:12px;padding:14px;border-radius:16px;background:rgba(14,17,26,.86);border:1px solid var(--line,rgba(255,255,255,.13));
+  color:var(--text,#f3f5fb);font:600 12px Manrope,"Segoe UI",sans-serif;width:max-content;max-width:100%}
+.tb-row{display:grid;gap:6px}
+.tb-row>span{font-weight:800;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint,#8c94aa)}
+.tb-opts{display:flex;flex-wrap:wrap;gap:6px;max-width:330px}
+.tb-sw{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18);transition:transform .15s}
+.tb-sw:hover{transform:scale(1.1)}
+.tb-sw[aria-pressed=true]{outline:2px solid var(--text,#f3f5fb);outline-offset:2px}
+.tb-ic{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.06);display:grid;place-items:center;transition:background .15s}
+.tb-ic:hover{background:rgba(255,255,255,.12)}
+.tb-ic[aria-pressed=true]{background:rgba(110,168,255,.22);outline:2px solid var(--blue,#6ea8ff);outline-offset:0}
+.tb-ic canvas{width:36px;height:36px}
+.tb-shuffle{justify-self:start;padding:7px 14px;border-radius:999px;background:var(--glass,rgba(255,255,255,.09));border:1px solid var(--line,rgba(255,255,255,.13));font-weight:700}
+.tb-shuffle:hover{background:rgba(255,255,255,.16)}

@@ -1,0 +1,13 @@
+CREATE TABLE GameTimes(userId INTEGER, releaseKey TEXT, minutesInGame INTEGER);
+CREATE TABLE LastPlayedDates(userId INTEGER, gameReleaseKey TEXT, lastPlayedDate TEXT);
+CREATE TABLE GamePieceTypes(id INTEGER PRIMARY KEY, type TEXT);
+CREATE TABLE GamePieces(releaseKey TEXT, gamePieceTypeId INTEGER, userId INTEGER, value TEXT);
+INSERT INTO GameTimes VALUES(1,'gog_1001',150);
+INSERT INTO GameTimes VALUES(1,'steam_10',200);
+INSERT INTO GameTimes VALUES(1,'gog_1002',-5);
+INSERT INTO LastPlayedDates VALUES(1,'gog_1001','2023-11-14 22:13:20');
+INSERT INTO LastPlayedDates VALUES(1,'gog_1003','2024-01-01 00:00:00');
+INSERT INTO GamePieceTypes VALUES(1,'title');
+INSERT INTO GamePieceTypes VALUES(2,'originalTitle');
+INSERT INTO GamePieces VALUES('gog_1001',1,1,'{"title":"Sample Castle"}');
+INSERT INTO GamePieces VALUES('gog_1003',1,1,'{"title":"Sample Garden"}');

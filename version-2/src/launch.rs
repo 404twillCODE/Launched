@@ -377,6 +377,30 @@ pub fn open_store_page(url: &str) -> Result<(), String> {
     shell_open("open", url, None, None)
 }
 
+/// Opens a launcher so the user can sign in there (a fixed target from the history crate).
+#[cfg(windows)]
+pub fn open_launcher_target(target: &str) -> Result<(), String> {
+    const ALLOWED: &[&str] = &[
+        "steam://open/main",
+        "com.epicgames.launcher://",
+        "shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App",
+        "goggalaxy://",
+    ];
+    if !ALLOWED.contains(&target) {
+        return Err("That launcher cannot be opened from here.".into());
+    }
+    shell_open("open", target, None, None)
+}
+
+/// Opens one of Launched's own pages (fixed addresses only) in the browser.
+#[cfg(windows)]
+pub fn open_url(url: &str) -> Result<(), String> {
+    if !url.starts_with("https://github.com/404twillCODE/Launched") {
+        return Err("That link is not one Launched opens.".into());
+    }
+    shell_open("open", url, None, None)
+}
+
 /// Starts a game's registered uninstaller directly, never through a command shell. When
 /// it needs administrator rights, Windows is asked to start it elevated (it shows its own
 /// prompt).

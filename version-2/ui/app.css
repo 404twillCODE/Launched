@@ -18,7 +18,13 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 /* backdrop: each new artwork opens out of the selected cover, and drifts with the pointer */
 #bg{position:absolute;inset:0;overflow:hidden}
 #world{position:absolute;inset:-24px;transform:translate3d(var(--px,0px),var(--py,0px),0)}
-#world div{position:absolute;inset:0;background-size:cover;background-position:center 22%}
+#world div{position:absolute;inset:0;background-size:cover;background-position:center 22%;will-change:opacity,transform}
+/* artwork that is not wide (a portrait cover, a small picture): shown whole, over a blur of itself */
+#world .whole{background:#0a0c12}
+#world .whole i{position:absolute;inset:0;background-repeat:no-repeat}
+#world .whole .soft{inset:-60px;background-size:cover;background-position:center;filter:blur(42px) brightness(.55) saturate(1.2)}
+#world .whole .sharp{inset:auto;right:0;background-size:100% 100%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%),linear-gradient(180deg,transparent,#000 16%,#000 76%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 42%),linear-gradient(180deg,transparent,#000 16%,#000 76%,transparent);mask-composite:intersect}
+#world .whole .sharp.full{left:0;top:0;-webkit-mask-image:linear-gradient(180deg,#000 66%,transparent);mask-image:linear-gradient(180deg,#000 66%,transparent)}
 #bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,12,18,.85),rgba(10,12,18,.3) 52%,rgba(10,12,18,.05)),linear-gradient(0deg,var(--ink) 5%,rgba(10,12,18,.82) 30%,transparent 62%),linear-gradient(180deg,rgba(10,12,18,.9),rgba(10,12,18,.58) 20%,transparent 46%)}
 
 main{position:relative;height:100%;display:flex;flex-direction:column}
@@ -42,9 +48,15 @@ kbd{font:700 11px Manrope,sans-serif;border:1px solid var(--line);border-radius:
 .search,.round,.play,.dice,.chip,nav button{transition:transform .35s var(--spring),background .25s,color .2s,border-color .25s}
 .search:hover,.round:hover{background:rgba(255,255,255,.17)}
 button:active:not(.tile){transform:scale(.92)!important;transition-duration:.08s!important}
-.win{display:flex;margin-left:8px;color:var(--dim)}
-.win button{width:32px;height:32px;display:grid;place-items:center}
-.win button:hover{color:var(--text)}
+/* window buttons sit flush in the corner like Windows' own, full header height, so the
+   mouse thrown into the top-right corner lands on Close */
+header{padding-right:calc(var(--winw) + 16px)}
+:root{--winw:138px}
+.win{position:absolute;top:0;right:0;height:100%;display:flex;color:var(--dim);z-index:7}
+.win button{width:46px;height:100%;display:grid;place-items:center;border-radius:0;transition:background .12s,color .12s}
+.win button:hover{color:var(--text);background:rgba(255,255,255,.1)}
+.win button[data-win=close]:hover{background:#c42b1c;color:#fff}
+.win button:active{transform:none!important;filter:brightness(.85)}
 .win svg{width:13px;height:13px}
 
 .top{flex:none;padding:clamp(4px,2.4vh,30px) var(--side) 0}
@@ -127,6 +139,8 @@ h1 .name{background:linear-gradient(100deg,#6ea8ff,#b78bff 30%,#5eead4 55%,#6ea8
 .track .none{height:var(--h);display:flex;align-items:center;color:var(--faint);font-weight:600;font-size:15px}
 .tile{flex:none;height:var(--h);width:calc(var(--h)*.6667);position:relative;perspective:700px;transition:width .6s var(--spring)}
 .tile.on{width:calc(var(--h)*1.7778)}
+/* a quick run of moves (an arrow key held down): covers take their sizes at once */
+.track.rush .tile{transition:none}
 .face{position:absolute;inset:0;border-radius:16px;overflow:hidden;background:#141824;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--lift,0px)) scale(var(--zoom,1));transition:transform .45s var(--out),box-shadow .3s}
 /* dims resting covers; an overlay is far cheaper than a filter on every tile */
 .face:before{content:"";position:absolute;inset:0;z-index:1;background:#000;opacity:.26;transition:opacity .3s;pointer-events:none}
@@ -266,6 +280,17 @@ kbd.big{font-size:12px;padding:4px 10px;background:rgba(255,255,255,.06)}
 /* library */
 .libbar{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .tools2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sortbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:clamp(14px,3vh,30px)}
+.sortbar>.faint{font-size:12.5px;font-weight:700;margin-right:2px}
+.round.small{width:32px;height:32px}
+.round.small svg{width:15px;height:15px}
+.round.small:disabled{opacity:.35;cursor:default}
+.libres .lgroup{margin:30px 0 14px;display:flex;align-items:baseline;gap:8px}
+.lgroup small{font:600 12px Manrope,sans-serif;color:var(--faint);text-transform:none;letter-spacing:0}
+.libres>.lgroup:first-of-type{margin-top:4px}
+.porder ol{list-style:none;margin:14px 0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+.porder li{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-radius:10px;background:rgba(255,255,255,.05)}
+.porder li span{flex:1;font-weight:700}
 .find.filt{width:auto;height:36px;border:1px solid var(--line);border-radius:12px;padding:0 12px;gap:8px;background:rgba(255,255,255,.05);overflow:visible}
 .find.filt svg{width:15px;height:15px;color:var(--faint)}
 .find.filt input{width:150px;background:none;border:0;outline:0;color:var(--text);font:600 13px Manrope,sans-serif;user-select:text;-webkit-user-select:text}
@@ -354,6 +379,11 @@ kbd.big{font-size:12px;padding:4px 10px;background:rgba(255,255,255,.06)}
 .form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--faint)}
 .form .field{min-width:220px}
 .form.inline{margin-top:12px}
+.arts{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.arts>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.arts .pill{min-width:150px}
+
+.field.wide{width:100%;margin-top:16px}
 
 /* settings */
 .sets{max-width:920px;margin-top:clamp(14px,3vh,28px)}
@@ -393,10 +423,12 @@ kbd.big{font-size:12px;padding:4px 10px;background:rgba(255,255,255,.06)}
 
 .page .tabs+.spc,.page .tabs+.libbar{margin-top:clamp(14px,2.4vh,24px)}
 .spc section{margin-bottom:clamp(22px,4vh,38px)}
-.drive .dhead{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
-.drive h4{display:flex;align-items:center;gap:8px}
+/* the drive's name and figures sit on one centred line, clear of the bar below */
+.drive .dhead{display:flex;align-items:center;gap:6px 20px;flex-wrap:wrap;min-height:24px;line-height:1.3}
+.drive .dhead span{white-space:nowrap}
+.drive h4{display:flex;align-items:center;gap:8px;margin:0;line-height:1}
 .drive h4 svg{width:18px;height:18px}
-.dbar{position:relative;display:block;height:8px;margin:12px 0 6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.dbar{position:relative;display:block;height:8px;margin:14px 0 10px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
 .dbar u,.dbar s{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
 .dbar u{background:rgba(255,255,255,.22)}
 .dbar s{background:var(--blue)}
@@ -416,14 +448,18 @@ button.sto:hover{background:rgba(255,255,255,.05)}
 .hl li{padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.05);color:var(--dim);font-weight:600;font-size:14px}
 
 .fy section{margin-top:clamp(20px,3.6vh,34px)}
-.fygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px}
-.fycard{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:rgba(255,255,255,.05);border:1px solid var(--line)}
-.fycard img,.fycard .fall{width:100%;aspect-ratio:460/215;object-fit:cover;background:#141824}
-.fycard>div{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
-.fycard b{font:italic 800 20px/1.1 Barlow,sans-serif;text-transform:uppercase}
-.fycard p{color:var(--dim);font-size:13.5px;line-height:1.45}
-.fycard .faint{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.fycard .btns{margin-top:auto}
+.fygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px 18px;margin-top:clamp(18px,3vh,30px)}
+.fycard{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fyart{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:460/215;background:#141824;margin-bottom:6px}
+.fyart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fyart img.tall{object-fit:contain}
+.fyart .fall{position:absolute;inset:0;padding:0}
+.fydesc{position:absolute;inset:0;padding:12px 14px;background:rgba(10,12,18,.88);color:var(--dim);font-size:12.5px;line-height:1.45;opacity:0;transition:opacity .2s;overflow:hidden}
+.fycard:hover .fydesc{opacity:1}
+.fycard b{font:italic 800 17px/1.15 Barlow,sans-serif;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fycard>small{color:var(--faint);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fyoffers{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.fyoffers .pill{padding:5px 11px;font-size:12.5px}
 .fymore{display:flex;align-items:center;gap:14px;margin-top:20px}
 .disc .dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:12px 0}
 .disc .dl>div{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
@@ -434,3 +470,52 @@ button.sto:hover{background:rgba(255,255,255,.05)}
 .uprow>div:first-child{min-width:0}
 .fy>.fygrid:first-child,.fy>.note:first-child{margin-top:clamp(18px,3vh,30px)}
 .spc>.note:first-child,.spc>.faint:first-child{display:block;margin-bottom:14px}
+
+/* settings: backups, updates, setup */
+.bks .set{padding:9px 0}
+.selfupd .lab small{user-select:text;-webkit-user-select:text}
+.setup .set{padding:12px 0}
+.setup .sws{flex-wrap:wrap;justify-content:flex-end}
+.sets .ctl .field+.pill{margin-left:8px}
+
+/* Light theme: the artwork stays as it is; everything laid over it turns light */
+html.light{--ink:#eef1f6;--text:#121622;--dim:#3b4357;--faint:#626c85;--glass:rgba(10,14,24,.06);--line:rgba(10,14,24,.13)}
+html.light #world .whole{background:#eef1f6}
+html.light #bg:after{background:linear-gradient(90deg,rgba(238,241,246,.9),rgba(238,241,246,.45) 52%,rgba(238,241,246,.08)),linear-gradient(0deg,var(--ink) 5%,rgba(238,241,246,.85) 30%,transparent 62%),linear-gradient(180deg,rgba(238,241,246,.92),rgba(238,241,246,.6) 20%,transparent 46%)}
+html.light .sub,html.light .title h2,html.light .hoursbox,html.light .phead h2,html.light .lede,html.light .kpis b,html.light .dtitle h2{text-shadow:none}
+html.light h1 .shade{display:none}
+html.light #toast,html.light .panel,html.light #menu{background:rgba(250,251,253,.98);box-shadow:0 24px 60px rgba(20,26,40,.25)}
+html.light .veil{background:rgba(220,226,236,.6)}
+html.light .pill.go,html.light .opt.on{background:var(--text);color:#fff}
+html.light .tile.on .face{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--text),0 16px 34px rgba(20,26,40,.35)}
+html.light .dcols{background:linear-gradient(180deg,rgba(238,241,246,.82),rgba(238,241,246,.96) 260px);border-top-color:var(--line)}
+html.light .set{border-bottom-color:rgba(10,14,24,.08)}
+html.light .page::-webkit-scrollbar-thumb{background:rgba(10,14,24,.2);background-clip:content-box}
+html.light .fydesc{background:rgba(250,251,253,.92)}
+html.light .face b{color:#fff}
+
+/* Glass theme: the artwork shows through panels and pages; Clarity sets how much */
+/* the window itself is see-through (as in Launched 1): the desktop shows behind the page */
+html.glass{--ink:rgba(10,12,18,calc(.86 - var(--clarity,.5)*.56));--glass:rgba(255,255,255,calc(.12 - var(--clarity,.5)*.07));--line:rgba(255,255,255,.16)}
+html.glass body{background:transparent}
+html.glass #bg{opacity:calc(1 - var(--clarity,.5)*.6)}
+html.glass #world .whole{background:transparent}
+html.glass #bg:after{opacity:calc(1 - var(--clarity,.5)*.45)}
+html.glass .pill.go,html.glass .opt.on{color:#0a0c12}
+html.glass #toast,html.glass .panel,html.glass #menu{background:rgba(18,21,31,calc(.9 - var(--clarity,.5)*.5));-webkit-backdrop-filter:blur(26px) saturate(1.3);backdrop-filter:blur(26px) saturate(1.3)}
+html.glass .dcols{background:linear-gradient(180deg,rgba(10,12,18,calc(.7 - var(--clarity,.5)*.4)),rgba(10,12,18,calc(.9 - var(--clarity,.5)*.45)) 260px);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+html.glass .veil{background:rgba(6,8,12,calc(.62 - var(--clarity,.5)*.3))}
+html.light .brand path[fill="#f3f5fb"]{fill:var(--text)}
+html.light .hoursbox:before{background:radial-gradient(closest-side,rgba(238,241,246,.9),rgba(238,241,246,.65) 60%,transparent)}
+html.light .meta span,html.light .actions .round{background:rgba(255,255,255,.72);border-color:var(--line)}
+html.light .chip{color:rgba(18,22,34,.42)}
+html.light .chip:hover,html.light .chip.on{color:var(--text)}
+html.light .sw{background:rgba(10,14,24,.16)}
+html.light .sw:not(.on):after{box-shadow:0 1px 4px rgba(10,14,24,.35)}
+html.light .meta .ok{color:#0b7a5c}html.light .meta .bad{color:#b4232a}
+
+/* installed copies of one game (Details) */
+.copies{display:grid;gap:8px;margin:6px 0 14px}
+.copy{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line)}
+.copy>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.copy .path{font-size:12px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

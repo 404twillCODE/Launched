@@ -20,7 +20,12 @@ fn pass(shared: &Arc<Shared>, deep: bool, control: &scan::ScanControl) -> bool {
     let cache = std::fs::read_to_string(cache_file(shared))
         .map(|s| scan::ScanCache::from_json(&s))
         .unwrap_or_default();
+    let emulators = shared
+        .store()
+        .map(|s| crate::emulators::configs(&crate::emulators::list(&s)))
+        .unwrap_or_default();
     let opts = scan::ScanOptions {
+        emulators,
         deep,
         // sizes are measured where they are shown (Free up space)
         measure_sizes: false,
@@ -51,9 +56,26 @@ fn pass(shared: &Arc<Shared>, deep: bool, control: &scan::ScanControl) -> bool {
             }
             #[cfg(windows)]
             play::refresh(shared);
+            if m.added > 0 {
+                let _ = crate::artwork::start(shared, None, false);
+            }
+            crate::desk::refresh_tray(shared);
         }
     }
     !report.cancelled
+}
+
+/// One quick pass on its own thread, after the emulators changed.
+pub fn rescan(shared: &Arc<Shared>) {
+    if std::env::var_os(NO_SEARCH_ENV).is_some() {
+        return;
+    }
+    let shared = Arc::clone(shared);
+    std::thread::spawn(move || {
+        pass(&shared, false, &scan::ScanControl::new());
+        // games coming back count as neither added nor gone, so always say so
+        shared.emit("library-changed", 0);
+    });
 }
 
 /// Runs the search on its own thread.

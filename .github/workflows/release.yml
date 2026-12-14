@@ -1,14 +1,23 @@
 name: Release
 
+# v0.x.y and v1.x.y tags release version 1, except v1.9.x: the first public Launched 2 is
+# 1.9.x, and v1.9.x and v2.x.y tags (digits only, no pre-release part) release version 2.
+# Other tags, such as v2-preview-1 or v2.0.0-beta.1, release nothing. Both updaters compare
+# plain version numbers. 1.9.x is published as a pre-release, so nobody is updated to it by itself;
+# 2.x becomes latest, and both versions update to it.
 on:
   push:
-    tags: ["v*.*.*"]
+    tags:
+      - "v0.*.*"
+      - "v1.*.*"
+      - "v2.[0-9]+.[0-9]+"
 
 permissions:
   contents: write
 
 jobs:
   windows:
+    if: (startsWith(github.ref_name, 'v0.') || startsWith(github.ref_name, 'v1.')) && !startsWith(github.ref_name, 'v1.9.')
     runs-on: windows-latest
     defaults:
       run:
@@ -58,3 +67,79 @@ jobs:
             version-1/dist/*.zip
             version-1/dist/SHA256SUMS.txt
           generate_release_notes: true
+          # Once version 2 is out, a later version 1 release must not become "latest":
+          # Launched 1 and 2 both update from the latest release. "legacy" picks the
+          # newest release with the highest version, so a v0.x.y never replaces a v2.x.y.
+          make_latest: legacy
+
+  version-2:
+    if: startsWith(github.ref_name, 'v2.') || startsWith(github.ref_name, 'v1.9.')
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: version-2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.93.1
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: build-v2
+          workspaces: |
+            version-2
+            version-2/crates/self-update
+      - name: Validate release version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v(1\.9|2\.\d+)\.\d+$') { throw "Launched 2 releases need a tag v1.9.<patch> or v2.<minor>.<patch>, got $tag" }
+          $metadata = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq launched).version
+          if ("v$version" -ne $tag) { throw "Release tag must match Cargo version v$version" }
+          $tauri = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$tauri" -ne $tag) { throw "Release tag must match tauri.conf.json version v$tauri" }
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Format updater
+        run: cargo fmt --manifest-path crates/self-update/Cargo.toml -- --check
+      - name: Clippy updater
+        run: cargo clippy --manifest-path crates/self-update/Cargo.toml --all-targets -- -D warnings
+      - name: Test updater
+        run: cargo test --manifest-path crates/self-update/Cargo.toml
+      - name: Build
+        run: cargo build --release --locked --bin launched
+      - name: Get the WebView2 bootstrapper
+        shell: pwsh
+        run: |
+          $file = "installer/MicrosoftEdgeWebview2Setup.exe"
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $file
+          $sig = Get-AuthenticodeSignature $file
+          if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") {
+            throw "The WebView2 bootstrapper is not signed by Microsoft: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          }
+      - name: Package
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          ./installer/package.ps1 -Version $v -OutDir dist
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Upload to a draft first: Launched 1 and 2 read the latest release, and must
+          # never see it before every asset is there.
+          $tag = "${{ github.ref_name }}"
+          $files = Get-ChildItem dist -File | ForEach-Object { $_.FullName }
+          gh release create $tag --draft --verify-tag --title "Launched $($tag.TrimStart('v'))" --generate-notes @files
+          if ($LASTEXITCODE -ne 0) { throw "Could not create the release" }
+          # 1.9.x builds are previews: nobody is updated to them automatically
+          if ($tag -like 'v1.9.*') { gh release edit $tag --draft=false --prerelease }
+          else { gh release edit $tag --draft=false --latest }
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish the release" }

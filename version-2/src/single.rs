@@ -53,6 +53,66 @@ pub fn claim(_root: &Path) -> Option<Instance> {
     Some(Instance {})
 }
 
+fn show_name(root: &Path) -> Vec<u16> {
+    claim_name(root)
+        .replace("Launched2-", "Launched2-show-")
+        .encode_utf16()
+        .chain(Some(0))
+        .collect()
+}
+
+/// Asks the Launched that has this data folder to show its window, also when it is hidden
+/// in the tray. Returns whether it was reached.
+#[cfg(windows)]
+pub fn signal(root: &Path) -> bool {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+    let name = show_name(root);
+    // SAFETY: a NUL-terminated name; the handle is closed below.
+    unsafe {
+        let ev = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
+        if ev.is_null() {
+            return false;
+        }
+        // this copy was just started by the user, so it may hand the foreground on
+        AllowSetForegroundWindow(ASFW_ANY);
+        let ok = SetEvent(ev) != 0;
+        CloseHandle(ev);
+        ok
+    }
+}
+
+/// Calls `show` whenever another start of Launched asks for the window.
+#[cfg(windows)]
+pub fn listen(root: &Path, show: impl Fn() + Send + 'static) {
+    use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+    let name = show_name(root);
+    // SAFETY: default security, auto-reset, not signalled, NUL-terminated name. The handle
+    // lives as long as the process.
+    let ev = unsafe { CreateEventW(std::ptr::null(), 0, 0, name.as_ptr()) };
+    if ev.is_null() {
+        return;
+    }
+    let ev = ev as usize;
+    std::thread::spawn(move || loop {
+        // SAFETY: the event handle is never closed.
+        let r = unsafe { WaitForSingleObject(ev as _, INFINITE) };
+        if r != 0 {
+            return;
+        }
+        show();
+    });
+}
+
+#[cfg(not(windows))]
+pub fn signal(_root: &Path) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+pub fn listen(_root: &Path, _show: impl Fn() + Send + 'static) {}
+
 /// Restores and focuses the window of the Launched that is already running: a visible
 /// top-level window titled "Launched" whose process is this same program.
 #[cfg(windows)]

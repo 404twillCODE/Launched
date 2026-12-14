@@ -6,7 +6,7 @@
 //! removed, favourites, history) lives on the game, so finding a copy again never undoes it.
 
 use crate::paths::is_drive_path;
-use crate::store::Store;
+use crate::store::{CopyRow, LaunchRow, Store};
 use rusqlite::{params, OptionalExtension, Transaction};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -258,6 +258,15 @@ pub fn merge_scan(
     }
     out.gone = check_files(&tx, drives, exists)?;
     sync_games(&tx)?;
+    // box art a frontend keeps next to its games (ROM media folders); a cover already there wins
+    for inst in found {
+        let Some(cover) = &inst.cover else { continue };
+        tx.execute(
+            "UPDATE games SET cover=?1 WHERE cover IS NULL AND removed=0
+               AND id=(SELECT game_id FROM installs WHERE key=?2)",
+            params![cover.to_string_lossy(), inst.key()],
+        )?;
+    }
     tx.commit()?;
     Ok(out)
 }
@@ -330,6 +339,9 @@ pub fn reject_game(store: &Store, game: i64) -> rusqlite::Result<()> {
 pub struct InstallRow {
     pub id: i64,
     pub game_id: i64,
+    /// The name shown to the user: their own name for the game, if they gave it one.
+    /// `game.title` keeps the launcher's name, which uninstallers are matched by.
+    pub title: String,
     pub game: space::uninstall::GameRef,
     pub last_played: Option<i64>,
     pub added_at: Option<i64>,
@@ -341,7 +353,8 @@ impl Store {
     pub fn installs(&self) -> rusqlite::Result<Vec<InstallRow>> {
         let mut st = self.conn.prepare(
             "SELECT i.id,i.game_id,g.title,i.platform,i.install_dir,i.launch_kind,i.launch_target,
-                    i.external_id,i.steam_appid,g.last_played,g.added_at,i.available
+                    i.external_id,i.steam_appid,g.last_played,g.added_at,i.available,
+                    COALESCE(g.user_title,g.title)
              FROM installs i JOIN games g ON g.id=i.game_id
              WHERE i.gone=0 AND g.removed=0 AND g.present=1 ORDER BY i.game_id,i.id",
         )?;
@@ -349,6 +362,7 @@ impl Store {
             Ok(InstallRow {
                 id: r.get(0)?,
                 game_id: r.get(1)?,
+                title: r.get(12)?,
                 game: space::uninstall::GameRef {
                     title: r.get(2)?,
                     platform: platform_id(&r.get::<_, String>(3)?).to_string(),
@@ -368,6 +382,73 @@ impl Store {
             })
         })?;
         rows.collect()
+    }
+
+    /// A game's copies that are still installed, the one Play starts first.
+    pub fn copies(&self, game: i64) -> rusqlite::Result<Vec<CopyRow>> {
+        let main = self.main_install(game)?;
+        let mut st = self.conn.prepare(
+            "SELECT id,platform,install_dir,available FROM installs
+             WHERE game_id=?1 AND gone=0 ORDER BY id",
+        )?;
+        let mut list = st
+            .query_map([game], |r| {
+                let id: i64 = r.get(0)?;
+                Ok(CopyRow {
+                    id,
+                    platform: r.get(1)?,
+                    dir: r.get(2)?,
+                    available: r.get(3)?,
+                    main: Some(id) == main,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        list.sort_by_key(|c| !c.main);
+        Ok(list)
+    }
+
+    /// How to start one particular copy (the game's own launch options stay with Play).
+    pub fn copy_launch(&self, game: i64, install: i64) -> rusqlite::Result<Option<LaunchRow>> {
+        self.conn
+            .query_row(
+                "SELECT COALESCE(g.user_title,g.title),i.launch_kind,i.launch_target,i.launch_args,
+                        i.working_dir,i.available
+                 FROM installs i JOIN games g ON g.id=i.game_id
+                 WHERE i.id=?2 AND i.game_id=?1 AND i.gone=0 AND g.removed=0",
+                params![game, install],
+                |r| {
+                    Ok(LaunchRow {
+                        title: r.get(0)?,
+                        kind: r.get(1)?,
+                        target: r.get(2)?,
+                        args: r.get(3)?,
+                        working_dir: r.get::<_, Option<String>>(4)?.filter(|w| !w.is_empty()),
+                        available: r.get(5)?,
+                    })
+                },
+            )
+            .optional()
+    }
+
+    /// Makes one copy the one Play starts, as Launched 1's "Make default" did.
+    pub fn make_default(&mut self, game: i64, install: i64) -> rusqlite::Result<bool> {
+        let tx = self.conn.transaction()?;
+        let n = tx.execute(
+            "UPDATE games SET install_dir=i.install_dir, launch_kind=i.launch_kind,
+                    launch_target=i.launch_target, launch_args=i.launch_args,
+                    working_dir=i.working_dir, external_id=i.external_id,
+                    steam_appid=i.steam_appid, platform=i.platform
+             FROM installs i WHERE i.id=?2 AND i.game_id=?1 AND i.gone=0 AND games.id=?1",
+            params![game, install],
+        )?;
+        if n == 1 {
+            tx.execute(
+                "UPDATE installs SET is_default=(id=?2) WHERE game_id=?1",
+                params![game, install],
+            )?;
+        }
+        tx.commit()?;
+        Ok(n == 1)
     }
 
     /// The install a game is started from (the one its row copies).
@@ -585,6 +666,49 @@ pub fn tracked_by_default(genres: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_with_two_copies_starts_either_and_remembers_the_default() {
+        let mut store = Store::open_in_memory().unwrap();
+        store
+            .conn
+            .execute_batch(
+                "INSERT INTO games(id,source,title,platform,launch_kind,launch_target)
+                   VALUES(1,'a','Made-up Game','steam','url','steam://rungameid/1');
+                 INSERT INTO installs(id,key,game_id,platform,title,launch_kind,launch_target,origin)
+                   VALUES(10,'s',1,'steam','Made-up Game','url','steam://rungameid/1','v2'),
+                         (11,'e',1,'epic','Made-up Game','exe','D:\\Epic\\game.exe','v2'),
+                         (12,'x',1,'xbox','Made-up Game','exe','E:\\gone.exe','v2');
+                 UPDATE installs SET gone=1 WHERE id=12;",
+            )
+            .unwrap();
+        let copies = store.copies(1).unwrap();
+        assert_eq!(
+            copies.iter().map(|c| c.id).collect::<Vec<_>>(),
+            vec![10, 11]
+        );
+        assert!(copies[0].main && !copies[1].main);
+        let epic = store.copy_launch(1, 11).unwrap().unwrap();
+        assert_eq!(epic.target, "D:\\Epic\\game.exe");
+        // a copy of another game, or one that is gone, is never started
+        assert!(store.copy_launch(2, 11).unwrap().is_none());
+        assert!(store.copy_launch(1, 12).unwrap().is_none());
+        assert!(store.make_default(1, 11).unwrap());
+        assert_eq!(
+            store.launch_info(1).unwrap().unwrap().target,
+            "D:\\Epic\\game.exe"
+        );
+        assert_eq!(store.copies(1).unwrap()[0].id, 11);
+        // a later search keeps the chosen copy
+        let tx = store.conn.transaction().unwrap();
+        sync_games(&tx).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(
+            store.launch_info(1).unwrap().unwrap().target,
+            "D:\\Epic\\game.exe"
+        );
+        assert!(!store.make_default(1, 12).unwrap());
+    }
 
     fn found(platform: scan::Platform, id: Option<&str>, title: &str, dir: &str) -> scan::Install {
         scan::Install {

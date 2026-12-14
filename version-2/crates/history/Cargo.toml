@@ -1,0 +1,25 @@
+[package]
+name = "launched-history"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+description = "Playtime and last-played history read from launcher caches and imported history files"
+license = "MIT"
+publish = false
+
+
+[lib]
+name = "history"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Same version as the app, so linking it in does not add a second SQLite.
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[example]]
+name = "history"

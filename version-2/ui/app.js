@@ -11,7 +11,8 @@ const SPRING=CSS.supports('animation-timing-function','linear(0,1)')?getComputed
 // run an entrance or swap animation; skipped when the system or the user asks for less motion
 function motion(el,from,opts){
   if(!el||calm)return;
-  el.animate([{opacity:1,transform:'none',filter:'none',...from},{opacity:1,transform:'none',filter:'none'}],{duration:700,easing:SPRING,fill:'backwards',...opts});
+  const to={opacity:1,transform:'none'};if('filter' in from)to.filter='none';
+  el.animate([{...to,...from},to],{duration:700,easing:SPRING,fill:'backwards',...opts});
 }
 
 const I=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
@@ -62,10 +63,11 @@ const plural=(n,w)=>`${n.toLocaleString('en-US')} ${w}${n===1?'':'s'}`;
 
 /* ---------- artwork: resized and cached by the app, never full size in a tile ---------- */
 const TINT=['rgba(110,168,255,.38)','rgba(183,139,255,.36)','rgba(94,234,212,.3)'];
-const art=(k,g)=>ART+k+'/'+g.id+'?v='+ARTV;
+// the user's own artwork adds its stamp, so a new picture is never served from the cache
+const art=(k,g)=>ART+k+'/'+g.id+'?v='+ARTV+(g.av?'.'+g.av:'');
 const fall=(g,label=true)=>`<span class="fall" style="--fc:${TINT[g.id%3]}">${label?`<em>${esc(g.title)}</em>`:''}</span>`;
 const cover=(g,lazy,label)=>g.cover?`<img src="${art('c',g)}" alt="" decoding="async"${lazy?' loading="lazy"':''} data-g="${g.id}"${lazy&&!label?' data-mini':''}>`:fall(g,label??!lazy);
-const haze=g=>`radial-gradient(90% 80% at 72% 18%,${TINT[g.id%3]},transparent 70%),#0a0c12`;
+const haze=g=>`radial-gradient(90% 80% at 72% 18%,${TINT[g.id%3]},transparent 70%),var(--ink)`;
 // artwork that turns out to be missing falls back quietly
 document.addEventListener('error',e=>{
   const img=e.target;if(img.tagName!=='IMG')return;
@@ -110,6 +112,8 @@ document.addEventListener('visibilitychange',()=>hush('hidden',document.hidden))
 if(TAURI){
   TAURI.event.listen('focus',e=>hush('blur',!e.payload));
   TAURI.event.listen('minimized',e=>hush('min',!!e.payload));
+  // started hidden in the tray before this page was listening
+  TAURI.core.invoke('in_tray').then(h=>{if(h)hush('min',true)}).catch(()=>{});
 }
 // and after a while without any input, so an idle launcher costs nothing even in front
 let idle;
@@ -135,27 +139,58 @@ function pickTab(group,attr,k){
 }
 
 /* ---------- backdrop ---------- */
-let wanted;
+let wanted,loading=null;
+// How a picture covers the window. Wide art close to the window's shape fills it; anything
+// else (a portrait cover, a narrow or small picture) is shown whole at the right, over a
+// soft haze, instead of being blown up and cropped.
+function fit(img){
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(!w||!h)return 'fill';
+  const vw=innerWidth,vh=innerHeight,ar=w/h,va=vw/vh;
+  // filling the window may crop at most a fifth and enlarge at most a third
+  const crop=1-Math.min(ar,va)/Math.max(ar,va),grow=Math.max(vw/w,vh/h);
+  return crop<=.2&&grow<=1.34?'fill':'whole';
+}
 async function backdrop(g){
   if(wanted===g.id)return;wanted=g.id;
+  // a picture still loading for a game already passed is dropped
+  if(loading){loading.src='';loading=null}
   const layer=document.createElement('div');
   let shown=false;
   if(g.bg||g.cover){
-    const src=art('b',g),img=new Image();img.src=src;
+    const src=art('b',g),img=new Image();img.decoding='async';img.src=src;loading=img;
     try{await img.decode();shown=true}catch{}
+    if(loading===img)loading=null;
     if(wanted!==g.id)return;
-    if(shown)layer.style.backgroundImage=`url(${src})`;
+    if(shown){
+      if(fit(img)==='fill')layer.style.backgroundImage=`url(${src})`;
+      else{
+        // soft, blurred and dimmed across the window; the picture itself, never enlarged,
+        // at the right (left out when it is too small to be worth showing)
+        layer.className='whole';
+        // contained and never enlarged; too small to be worth showing sharp, it stays a blur
+        const k=Math.min(1,innerWidth/img.naturalWidth,innerHeight/img.naturalHeight),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+        // full-width art sits against the top; anything narrower at the right, its edges faded out
+        const full=w>=innerWidth*.97;
+        layer.innerHTML=`<i class="soft" style="background-image:url(${src})"></i>${h>=innerHeight*.4?`<i class="sharp${full?' full':''}" style="background-image:url(${src});${full?`height:${Math.round((innerWidth+48)*h/w)}px`:`width:${w}px;height:${h}px;top:calc(50% - ${h/2}px)`}"></i>`:''}`;
+      }
+    }
   }
   if(!shown)layer.style.background=haze(g);
   const world=$('#world'),first=!world.children.length;
+  // never more than the picture going and the one arriving: older ones are let go at once
+  while(world.children.length>1){world.firstChild.getAnimations().forEach(a=>a.cancel());world.firstChild.remove()}
   world.append(layer);
   const tidy=()=>{while(layer.isConnected&&world.firstChild!==layer)world.firstChild.remove()};
   if(calm)return tidy();
-  if(first){motion(layer,{opacity:0,transform:'scale(1.22)',filter:'blur(24px)'},{duration:1500,easing:OUT});return}
+  if(first){motion(layer,{opacity:0,transform:'scale(1.08)'},{duration:1300,easing:OUT});return}
+  // the new picture opens out of the selected cover: opacity and transform only, so the
+  // compositor does the work
   const tile=view==='home'?$('.tile.on')?.getBoundingClientRect():null;
-  const x=(tile?tile.left+tile.width/2:innerWidth/2)+24,y=(tile?tile.top+tile.height/2:innerHeight/2)+24;
-  layer.animate([{clipPath:`circle(0px at ${x}px ${y}px)`,transform:'scale(1.14)'},{clipPath:`circle(${Math.hypot(innerWidth,innerHeight)+80}px at ${x}px ${y}px)`,transform:'scale(1)'}],
-    {duration:850,easing:'cubic-bezier(.65,0,.25,1)'}).finished.then(tidy,()=>{});
+  const x=tile?tile.left+tile.width/2:innerWidth/2,y=tile?tile.top+tile.height/2:innerHeight/2;
+  layer.style.transformOrigin=`${x}px ${y}px`;
+  layer.animate([{opacity:0,transform:'scale(1.06)'},{opacity:1,transform:'none'}],
+    {duration:650,easing:'cubic-bezier(.33,0,.2,1)'}).finished.then(tidy,()=>{});
 }
 
 /* ---------- the row of covers: only the tiles near the view exist in the page ---------- */
@@ -168,7 +203,7 @@ function measure(){
 function tile(i){
   const g=items[i],b=document.createElement('button');
   b.className='tile'+(i===sel?' on':'');b.dataset.i=i;b.setAttribute('aria-label',g.title);
-  b.innerHTML=`<span class="face">${cover(g)}<img class="wide" alt=""${i===sel&&g.bg&&!spinning?` src="${art('w',g)}"`:''}><b>${esc(g.title)}</b></span>`;
+  b.innerHTML=`<span class="face">${cover(g)}<img class="wide" alt="" decoding="async"${i===sel&&g.bg&&!spinning&&!rush?` src="${art('w',g)}"`:''}><b>${esc(g.title)}</b></span>`;
   return b;
 }
 function sync(lo,hi){
@@ -213,22 +248,45 @@ function say(t,delay=0){
   say.wait=setTimeout(()=>{let n=0;typing=setInterval(()=>{n+=2;p.textContent=t.slice(0,n);if(n>=t.length)clearInterval(typing)},22)},delay);
 }
 function metaHTML(g){return `<span>${IC.lib}${esc(plat(g))}</span><span>${IC.clock}${hrs(g.secs)}</span>${ago(g)?`<span>${ago(g)}</span>`:''}`}
-function titleHTML(g){return g.logo?`<img src="${art('l',g)}" alt="${esc(g.title)}">`:`<h2>${esc(g.title)}</h2>`}
+function titleHTML(g){return g.logo?`<img src="${art('l',g)}" alt="${esc(g.title)}" decoding="async">`:`<h2>${esc(g.title)}</h2>`}
+// Moving the selection only moves the row; the artwork, title and figures follow once the
+// selection has stayed put for a moment, so holding an arrow key stays smooth.
+const SETTLE=120;
+let settling=0,rush=false,lastMove=0;
 function show(first){
   const g=items[sel];
   if(!g)return;
+  const t0=performance.now();
+  // a quick run of moves: the covers jump to their sizes instead of animating each step
+  const quick=!first&&t0-lastMove<SETTLE+60;lastMove=t0;
+  if(quick!==rush){rush=quick;$('.track').classList.toggle('rush',rush)}
   place();
   for(const [i,t] of R.nodes){
     const on=i===sel;t.classList.toggle('on',on);
-    // while the dice roll, no wide art or backdrops are fetched for covers that only flash by
-    if(on&&g.bg&&!spinning){const w=t.querySelector('.wide');if(!w.getAttribute('src'))w.src=art('w',g)}
+    // a wide picture still loading for a cover already passed is dropped
+    if(!on){const w=t.querySelector('.wide[src]');if(w&&!w.complete)w.removeAttribute('src')}
   }
+  clearTimeout(settling);
+  if(first)return settle(true);
+  // while the dice roll, the name keeps up with the covers but no artwork is fetched
+  if(spinning){const t=$('.title');t.dataset.g='';t.innerHTML=titleHTML(g);$('.meta').innerHTML=metaHTML(g);return}
+  settling=setTimeout(settle,SETTLE);
+}
+function settle(first){
+  const g=items[sel];
+  if(!g)return;
+  if(rush){rush=false;$('.track').classList.remove('rush')}
+  if(!spinning&&g.bg){const w=R.nodes.get(sel)?.querySelector('.wide');if(w&&!w.getAttribute('src'))w.src=art('w',g)}
   if(!spinning)backdrop(g);
-  $('.title').innerHTML=titleHTML(g);
-  $('.meta').innerHTML=metaHTML(g);
   $('.play').innerHTML=IC.play+(g.secs?'Play':'Start playing');
   $('.heart').classList.toggle('on',g.fav);
-  motion($('.title').firstElementChild,{opacity:0,transform:'perspective(800px) translateX(-34px) rotateY(48deg)',filter:'blur(10px)'},{delay:first?560:0,duration:first?900:550});
+  const title=$('.title');
+  // the same game again (a refresh): the figures update without replaying the entrance
+  if(title.dataset.g===String(g.id)&&!first){$('.meta').innerHTML=metaHTML(g);return}
+  title.dataset.g=g.id;
+  title.innerHTML=titleHTML(g);
+  $('.meta').innerHTML=metaHTML(g);
+  motion($('.title').firstElementChild,{opacity:0,transform:'perspective(800px) translateX(-34px) rotateY(48deg)'},{delay:first?560:0,duration:first?900:550});
   $$('.meta span').forEach((s,i)=>motion(s,{opacity:0,transform:'translateY(16px) scale(.7)'},{delay:(first?660:40)+i*45}));
   if(!spinning&&!first)say(shelf==='updates'&&pendingOf(g)?updateLine(g):remark(g));
 }
@@ -269,7 +327,7 @@ function surprise(){
   const win=pool[Math.floor(Math.random()*pool.length)],target=pool.indexOf(win);
   spinning=true;$('.dice').classList.add('rolling');redeal(pool);
   const done=()=>{spinning=false;$('.dice').classList.remove('rolling');
-    const at=items.indexOf(win);sel=at<0?Math.min(sel,items.length-1):at;show();say(`Fate says ${win.title}. No takebacks. (Fine, some takebacks.)`);
+    const at=items.indexOf(win);sel=at<0?Math.min(sel,items.length-1):at;show();clearTimeout(settling);settle();say(`Fate says ${win.title}. No takebacks. (Fine, some takebacks.)`);
     motion($('.tile.on .face'),{transform:'rotateY(14deg)'},{duration:850,fill:'none'})};
   if(calm)return done();
   let i=Math.max(0,target-14);sel=i;show();say('Rolling the dice…');
@@ -296,7 +354,7 @@ function hoursList(still){
   if(!GAMES.length)return;
   const S=stats();
   const rest=S.secs-S.top.reduce((a,t)=>a+t[1],0);
-  const rows=[...S.top,...(rest>0||!S.top.length?[['All other games',rest]]:[])];
+  const rows=S.secs?[...S.top,...(rest>0?[['All other games',rest]]:[])]:[];
   const pct=v=>S.secs?v/S.secs*100:0;
   el.innerHTML=`<div class="sum">${[[hours(S.secs),'Hours played'],[S.installed,'Games'],[S.platforms,'Platforms'],[bytes(S.size),'On disk']].map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
   ${rows.map((t,i)=>rowHTML(t[0],hours(t[1])+' h',pct(t[1]),COLORS[i===rows.length-1&&t[0]==='All other games'?7:i])).join('')}`;
@@ -316,6 +374,7 @@ function act(a,from){
   if(a==='addgame'){addGame();return}
   if(a==='search'){if(!spinning)openSearch();return}
   if(a==='settings'){go('settings');return}
+  if(a==='bigpicture'){if(bpOn()&&typeof BigPicture!=='undefined')BigPicture.open();return}
   if(a==='back'){goBack();return}
   if(spinning&&['play','fav','more'].includes(a))return;
   const g=current();
@@ -333,10 +392,10 @@ function favorite(g){
   if(view==='library')libResults();
   invoke('favorite',{id:g.id,on}).catch(e=>{g.fav=!on;mark(!on);toast(String(e),4000)});
 }
-function play(g){
+function play(g,copy){
   if(launching)return;launching=true;
   toast('Launching '+g.title+'…');
-  invoke('play',{id:g.id}).then(r=>{g.last=r.at;if(r.note)toast(r.note,6000);if(items[sel]===g&&view==='home')$('.meta').innerHTML=metaHTML(g)})
+  invoke('play',{id:g.id,copy:copy??null}).then(r=>{g.last=r.at;if(r.note)toast(r.note,6000);if(items[sel]===g&&view==='home')$('.meta').innerHTML=metaHTML(g)})
     .catch(e=>toast(String(e),5000)).finally(()=>setTimeout(()=>{launching=false},1500));
 }
 
@@ -436,30 +495,38 @@ function confirmRemove(g){
 }
 function removeGame(id){
   const g=byId.get(id);closeSheet();if(!g)return;
-  invoke('remove',{id}).then(()=>{GAMES=GAMES.filter(x=>x!==g);HIDDEN=HIDDEN.filter(x=>x!==g);if(view==='details'&&DT.g===g)goBack();refresh();toast(`${g.title} was removed from Launched.`,3000)})
+  invoke('remove',{id}).then(()=>{byId.delete(id);GAMES=GAMES.filter(x=>x!==g);HIDDEN=HIDDEN.filter(x=>x!==g);if(view==='details'&&DT.g===g)goBack();refresh();toast(`${g.title} was removed from Launched.`,3000)})
     .catch(e=>toast(String(e),4500));
 }
 // the library changed in the background (games found, a session recorded, an uninstall)
 let reloading=null;
 function reload(){
   if(reloading)return;
-  reloading=setTimeout(()=>invoke('library').then(lib=>{
-    reloading=null;
+  reloading=setTimeout(()=>{reloading=null;relib().catch(()=>{})},400);
+}
+// reads the library again now, and redraws whatever shows it
+let libSeq=0;
+function relib(force){
+  const seq=++libSeq;
+  return invoke('library').then(lib=>{
+    if(seq!==libSeq)return;
     LIB=lib;GAMES=lib.games||[];HIDDEN=lib.hidden||[];ARTV=lib.artv||'';byId.clear();
     [...GAMES,...HIDDEN].forEach(g=>{byId.set(g.id,g);g.n=norm(g.title);g.t=g.n.replace(/ /g,'')});
     if(DT.g)DT.g=byId.get(DT.g.id)||null;
     if(view==='details'&&!DT.g){goBack();return}
     DAILY=null;WEEK=null;
     refresh();
-    if(view==='details'){DT.info=null;renderDetails()}
-  },()=>{reloading=null}),400);
+    if(typeof BigPicture!=='undefined')BigPicture.refresh();
+    if(typeof Setup!=='undefined')Setup.refresh();
+    if(view==='details'&&(force||!filling())){DT.info=null;renderDetails()}
+  });
 }
+// a field on the page is being filled in: a background reload leaves it alone
+const filling=()=>{const a=document.activeElement;return !!a&&a.matches?.('#page input,#page textarea')&&!!a.value};
 function addGame(){
   invoke('add_game').then(id=>{
     if(id==null)return;
-    invoke('library').then(lib=>{reloading=null;LIB=lib;GAMES=lib.games||[];HIDDEN=lib.hidden||[];ARTV=lib.artv||'';byId.clear();
-      [...GAMES,...HIDDEN].forEach(g=>{byId.set(g.id,g);g.n=norm(g.title);g.t=g.n.replace(/ /g,'')});
-      refresh();const g=byId.get(id);if(g){toast(`${g.title} was added.`,2500);openDetails(g)}});
+    relib().then(()=>{const g=byId.get(id);if(g){toast(`${g.title} was added.`,2500);openDetails(g)}});
   }).catch(e=>toast(String(e),5000));
 }
 // the library changed under the row: rebuild it in place, keeping the selection where possible
@@ -525,7 +592,9 @@ function openUpdates(){
 /* ---------- settings: Launched 2's own, plus Launched 1's shown for reference ---------- */
 const ACCENTS=[['Signal','#f2a93b'],['Ember','#ff8a4c'],['Mint','#5eead4'],['Tide','#6ea8ff'],['Orchid','#c084fc'],['Lime','#c6f432'],['Rose','#fb7185']];
 let SET={}, V1={};
-const DEFAULTS={name:'',accent:'#6ea8ff',reduce_motion:false,track_play:true,recs_on:false,recs_tags:false,ui_scale:1,card_size:1,minimize_on_launch:true,lib_view:'grid',lib_sort:'recent'};
+const DEFAULTS={name:'',accent:'#6ea8ff',reduce_motion:false,track_play:true,recs_on:false,recs_tags:false,ui_scale:1,card_size:1,minimize_on_launch:true,lib_view:'grid',lib_sort:'az',lib_rev:false,lib_platform_order:null,
+  theme:'Dark',glass_clarity:.5,start_with_windows:false,start_minimized:false,close_to_tray:false,check_updates_on_start:true,auto_backup:true,backups_to_keep:7,online_metadata:true,import_launcher_playtime:true,
+  bp_start:false,bp_pad:true,bp_guide:false,big_picture:true,auto_install_updates:true,together_on:true};
 const set=k=>SET[k]??DEFAULTS[k];
 let saving;
 // saved straight away, for switches the backend acts on
@@ -538,16 +607,19 @@ function applyLook(){
   const hex=/^#[0-9a-f]{6}$/i.test(set('accent'))?set('accent'):DEFAULTS.accent;
   document.documentElement.style.setProperty('--blue',hex);
   calm=sysCalm||!!set('reduce_motion');
-  document.documentElement.classList.toggle('calm',calm);
+  const root=document.documentElement,th=pref('theme');
+  root.classList.toggle('calm',calm);
+  root.classList.toggle('light',th==='Light');root.classList.toggle('glass',th==='Glass');
+  root.style.setProperty('--clarity',Math.min(1,Math.max(0,+pref('glass_clarity')||0)));
 }
-// controls that only show how a setting will look: they respond, but nothing is saved yet
-const DRAFT={};
-const v1=(k,d)=>DRAFT[k]??V1[k]??d;
 
 /* ---------- pages ---------- */
 const DT={g:null,from:'home',info:null};
 function go(v){
+  // the For you page is there only while suggestions are switched on
+  if(v==='foryou'&&!set('recs_on'))v='home';
   if(v===view&&v!=='details')return;
+  remember();
   closeSearch();closeSheet();closeMenu();
   const was=view;view=v;
   $('#home').hidden=v!=='home';$('#page').hidden=v==='home';
@@ -565,8 +637,15 @@ function go(v){
   $('#page').scrollTop=0;
   renderPage(v,true,was);
 }
-function goBack(){go(view==='details'?(DT.from==='details'?'home':DT.from):'home')}
-function openDetails(g){if(!g)return;DT.g=g;DT.info=null;DT.from=view==='details'?DT.from:view;go('details')}
+// the Back link and Esc go up a level; when that is also where the user came from, it is
+// the same step as the mouse's back button
+function goBack(){
+  closeMenu();closeSearch();closeSheet();
+  const to=view==='details'?(DT.from==='details'?'home':DT.from):'home';
+  if(NAV.back.at(-1)?.v===to&&usable(NAV.back.at(-1))&&navigate(-1))return;
+  go(to);
+}
+function openDetails(g){if(!g)return;remember();DT.g=g;DT.info=null;DT.from=view==='details'?DT.from:view;go('details')}
 function renderPage(v,enter){
   if(view!==v)return;
   const page=$('#page');
@@ -581,29 +660,102 @@ function renderPage(v,enter){
 }
 const head=(title,lede)=>`<div class="phead"><h2>${esc(title)}</h2>${lede?`<p class="lede">${lede}</p>`:''}</div>`;
 
+/* ---------- back and forward: pages, their tabs and game details ---------- */
+const NAV={back:[],fwd:[],moving:false};
+const here=()=>({v:view,g:DT.g?.id,from:DT.from,lt:LT,st:ST,sr:SR});
+const same=(a,b)=>a.v===b.v&&(a.v!=='details'||a.g===b.g)&&(a.v!=='library'||a.lt===b.lt)&&(a.v!=='settings'||a.st===b.st)&&(a.v!=='stats'||a.sr===b.sr);
+// a place can be gone back to unless it is the details of a game no longer in the library
+const usable=st=>st.v!=='details'||byId.has(st.g);
+// called just before the page or a page's tab changes
+function remember(){
+  if(NAV.moving)return;
+  const cur=here();
+  if(NAV.back.length&&same(NAV.back.at(-1),cur))return;
+  NAV.back.push(cur);if(NAV.back.length>50)NAV.back.shift();
+  NAV.fwd=[];
+}
+function restore(st){
+  NAV.moving=true;
+  try{
+    if(st.v==='library')LT=st.lt;else if(st.v==='settings')ST=st.st;else if(st.v==='stats')SR=st.sr;
+    if(st.v==='details'){DT.g=byId.get(st.g);DT.info=null;DT.from=st.from;go('details')}
+    else if(st.v===view){renderPage(view,true)}
+    else go(st.v);
+  }finally{NAV.moving=false}
+}
+// one step back (-1) or forward (1). An open menu, search or dialog is closed first, and
+// that is the whole step.
+function navigate(dir){
+  if(!$('#menu').hidden){closeMenu(true);return}
+  if(S.open){closeSearch();return}
+  if(!$('#sheet').hidden){closeSheet();return}
+  if(spinning)return;
+  const from=dir<0?NAV.back:NAV.fwd,to=dir<0?NAV.fwd:NAV.back;
+  const cur=here();
+  while(from.length){
+    const st=from.pop();
+    if(!usable(st)||same(st,cur))continue;
+    if(usable(cur))to.push(cur);
+    restore(st);
+    return true;
+  }
+  return false;
+}
+
 /* ---------- library page ---------- */
-const LS={sort:'recent',view:'grid',plat:'',genre:'',avail:'',fav:false,hidden:false,tag:'',col:'',q:'',more:false};
-const SORTS=[['recent','Recently played'],['most','Most played'],['az','A to Z'],['added','Recently added'],['platform','Platform']];
+const LS={sort:'az',rev:false,view:'grid',plat:'',genre:'',avail:'',fav:false,hidden:false,tag:'',col:'',q:'',more:false};
+// The Library's sorts, as in Launched 1. Each has a natural direction (A to Z and Platform
+// go up, the rest show the largest or newest first); the arrow button turns it around.
+const SORTS=[['platform','Platform'],['az','A to Z'],['most','Most played'],['last','Last played'],['added','Recently added'],['inst','Installed'],['size','Size']];
+const OLD_SORT={recent:'last'};
+const sortName=k=>(SORTS.find(s=>s[0]===k)||SORTS[0])[1];
+// the order platforms are grouped in: the user's own, then Steam, Epic Games, Xbox and
+// Standalone, then the rest by name (Launched 1's default)
+const PLAT_FIRST=['steam','epic','xbox','standalone'];
+function platOrder(){
+  const own=Array.isArray(set('lib_platform_order'))?set('lib_platform_order'):
+    // carried over from Launched 1 the first time
+    Array.isArray(V1.library_platform_order)?V1.library_platform_order.map(p=>String(p).toLowerCase()):[];
+  const rest=Object.keys(PLATFORMS).sort((a,b)=>platName(a).localeCompare(platName(b)));
+  const seen=new Set(GAMES.concat(HIDDEN).map(g=>g.platform));
+  return [...new Set([...own,...PLAT_FIRST,...rest,...[...seen].sort()])];
+}
+const alpha=g=>{const t=g.title.toLowerCase();return t.startsWith('the ')?t.slice(4):t};
 const AVAIL=[['','Any availability'],['yes','Installed'],['no','Unavailable']];
-const filtering=()=>!!(LS.plat||LS.genre||LS.avail||LS.fav||LS.hidden||LS.tag||LS.col||LS.q);
+const filtering=()=>!!(LS.genre||LS.avail||LS.fav||LS.hidden||LS.tag||LS.col||LS.q);
 function libList(){
   const q=norm(LS.q);
   let list=(LS.hidden?HIDDEN:GAMES).filter(g=>
     (!LS.plat||g.platform===LS.plat)&&(!LS.genre||split(g.genres).includes(LS.genre))&&
     (!LS.avail||(LS.avail==='yes')===!!g.avail)&&(!LS.fav||g.fav)&&
     (!LS.tag||split(g.tags).includes(LS.tag))&&(!LS.col||split(g.cols).includes(LS.col))&&(!q||g.n.includes(q)));
-  const by={recent:(a,b)=>(b.last||0)-(a.last||0),most:(a,b)=>b.secs-a.secs,az:()=>0,added:(a,b)=>(b.added||0)-(a.added||0),platform:(a,b)=>plat(a).localeCompare(plat(b))}[LS.sort];
-  return list.slice().sort((a,b)=>by(a,b)||a.n.localeCompare(b.n));
+  return sortGames(list,LS.sort,LS.rev);
+}
+// sorts like Launched 1: by the key, ties by name; Platform groups in the chosen order,
+// A to Z inside each
+function sortGames(list,sort,rev){
+  const order=sort==='platform'?platOrder():null,rank=p=>{const i=order.indexOf(p);return i<0?order.length:i};
+  const name=new Map(list.map(g=>[g,alpha(g)]));
+  const az=(a,b)=>name.get(a).localeCompare(name.get(b));
+  const key={most:g=>g.secs,last:g=>g.last||0,added:g=>g.added||0,inst:g=>g.inst||g.added||0,size:g=>g.size||0}[sort];
+  const up=sort==='az'||sort==='platform';
+  const out=list.slice().sort(sort==='platform'?(a,b)=>rank(a.platform)-rank(b.platform)||az(a,b):up?az:(a,b)=>key(b)-key(a)||az(a,b));
+  return rev?out.reverse():out;
 }
 const counted=(list,key)=>{const m=new Map();list.forEach(g=>split(key(g)).forEach(v=>m.set(v,(m.get(v)||0)+1)));return [...m].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))};
 let LT='games', SPACE=null;
 function renderLibrary(){
-  LS.view=set('lib_view');LS.sort=set('lib_sort');
+  LS.view=set('lib_view');LS.sort=OLD_SORT[set('lib_sort')]||set('lib_sort');if(!SORTS.some(s=>s[0]===LS.sort))LS.sort='az';LS.rev=!!set('lib_rev');
   const n=GAMES.length,S=stats();
   const top=head('Library',`${plural(n,'game')} · ${hours(S.secs)} hours · ${plural(S.platforms,'platform')}`)+tabsHTML([['games','Games'],['space','Free up space']],LT,'ltab');
   if(LT==='space'){$('#page').innerHTML=top+'<div class="spc"></div>';spaceBody(true);return}
   $('#page').innerHTML=top+
-  `<div class="libbar">${tabsHTML(SORTS,LS.sort,'sort')}
+  `<div class="libbar"><div class="sortbar">
+      <span class="faint">Sort</span><button class="drop on" data-act="libsort" aria-haspopup="listbox">${esc(sortName(LS.sort))}${IC.down}</button>
+      <button class="round small" data-act="librev" aria-label="${LS.rev?'Natural order':'Reverse order'}" title="Reverse order">${LS.rev!==(LS.sort==='az'||LS.sort==='platform')?IC.up:IC.down}</button>
+      <button class="drop${LS.plat?' on':''}" data-act="libplat" aria-haspopup="listbox">${esc(LS.plat?platName(LS.plat):'All platforms')}${IC.down}</button>
+      ${LS.sort==='platform'?'<button class="link" data-act="platorder">Platform order</button>':''}
+    </div>
     <div class="tools2">
       <label class="find filt">${IC.search}<input data-field="libq" placeholder="Filter" value="${esc(LS.q)}" spellcheck="false" aria-label="Filter the library"></label>
       <div class="seg" role="group" aria-label="View">${[['grid',IC.grid,'Grid'],['list',IC.list,'List'],['compact',IC.rows,'Compact list']].map(([k,ic,l])=>`<button class="${LS.view===k?'on':''}" data-libview="${k}" aria-label="${l}" title="${l}">${ic}</button>`).join('')}</div>
@@ -619,15 +771,15 @@ function libFilters(){
   const plats=counted(GAMES,g=>g.platform),genres=counted(GAMES,g=>g.genres),tags=counted(GAMES,g=>g.tags).slice(0,12),cols=counted(GAMES,g=>g.cols);
   const drop=(k,label,cur)=>`<button class="drop${cur?' on':''}" data-drop="${k}">${esc(label)}${IC.down}</button>`;
   el.innerHTML=`<div class="frow">
-    ${drop('plat',LS.plat?platName(LS.plat):'All platforms',LS.plat)}
     ${drop('genre',LS.genre||'All genres',LS.genre)}
     ${drop('avail',AVAIL.find(a=>a[0]===LS.avail)[1],LS.avail)}
     <button class="opt${LS.fav?' on':''}" data-filter="fav">Favorites</button>
     <button class="opt${LS.hidden?' on':''}" data-filter="hidden">Hidden${HIDDEN.length?` <small>${HIDDEN.length}</small>`:''}</button>
     ${filtering()?'<button class="link" data-act="libreset">Reset</button>':''}
   </div>
-  <div class="frow">${cols.map(([c,k])=>`<button class="opt${LS.col===c?' on':''}" data-col="${esc(c)}">${esc(c)} <small>${k}</small></button>`).join('')}<button class="opt ghost" data-draft="New collection">${IC.plus}Collection</button>
-    ${tags.map(([t,k])=>`<button class="opt tag${LS.tag===t?' on':''}" data-tagf="${esc(t)}">#${esc(t)} <small>${k}</small></button>`).join('')}</div>`;
+  <div class="frow">${cols.map(([c,k])=>`<button class="opt${LS.col===c?' on':''}" data-col="${esc(c)}">${esc(c)} <small>${k}</small></button>`).join('')}
+    ${tags.map(([t,k])=>`<button class="opt tag${LS.tag===t?' on':''}" data-tagf="${esc(t)}">#${esc(t)} <small>${k}</small></button>`).join('')}
+    ${LS.col?`<button class="link" data-act="coldelete">Delete the collection ${esc(LS.col)}</button>`:''}</div>`;
   el._opts={plat:[['','All platforms'],...plats.map(([p,k])=>[p,`${platName(p)}  ·  ${k}`])],genre:[['','All genres'],...genres.map(([g,k])=>[g,`${g}  ·  ${k}`])],avail:AVAIL};
 }
 function libResults(){
@@ -640,13 +792,18 @@ function libResults(){
       :`<div class="empty2"><b>${LIB.searching?'Finding your games':'No games yet'}</b><span>${LIB.searching?'They will appear here as they are found.':'Add a game you have installed.'}</span>${LIB.searching?'':`<button class="pill" data-act="addgame">${IC.plus}Add game</button>`}</div>`;
     return;
   }
+  // with the Platform sort, each platform's games come under its own heading
+  const groups=LS.sort==='platform'?list.reduce((a,g)=>{const l=a.at(-1);if(l&&l[0]===g.platform)l[1].push(g);else a.push([g.platform,[g]]);return a},[]):[[null,list]];
+  const heading=(p,n)=>p?`<h4 class="lgroup">${esc(platName(p))} <small>${n}</small></h4>`:'';
   if(LS.view==='grid'){
-    el.innerHTML=`<div class="gsize"><span>Card size</span><input type="range" class="range" min="0.7" max="1.5" step="0.05" value="${set('card_size')}" data-range="card_size" aria-label="Card size"></div>
-      <div class="grid">${list.map(g=>`<button class="gcard" data-open="${g.id}"><span class="cv">${cover(g,true,true)}${g.fav?`<i class="fv">${IC.heart}</i>`:''}${g.avail?'':'<i class="off">Unavailable</i>'}</span><b>${esc(g.title)}</b><small>${esc(plat(g))} · ${short(g.secs)}</small></button>`).join('')}</div>`;
+    const card=g=>`<button class="gcard" data-open="${g.id}"><span class="cv">${cover(g,true,true)}${g.fav?`<i class="fv">${IC.heart}</i>`:''}${g.avail?'':'<i class="off">Unavailable</i>'}</span><b>${esc(g.title)}</b><small>${esc(plat(g))} · ${short(g.secs)}</small></button>`;
+    el.innerHTML=`<div class="gsize"><span>Card size</span><input type="range" class="range" min="0.7" max="1.5" step="0.05" value="${set('card_size')}" data-range="card_size" aria-label="Card size"></div>`+
+      groups.map(([p,gs])=>`${heading(p,gs.length)}<div class="grid">${gs.map(card).join('')}</div>`).join('');
   }else{
     const mini=LS.view==='list';
+    const lrow=g=>`<button class="lrow" data-open="${g.id}"><span class="mini">${mini?cover(g,true):''}</span><b>${esc(g.title)}${g.fav?IC.heart:''}</b><span>${esc(plat(g))}</span><span>${short(g.secs)}</span><span>${g.last?date(g.last):g.secs?'–':'Never'}</span><span>${g.size?bytes(g.size):'–'}</span></button>`;
     el.innerHTML=`<div class="lhead"><span></span><span>Title</span><span>Platform</span><span>Played</span><span>Last played</span><span>Size</span></div>`+
-      list.map(g=>`<button class="lrow" data-open="${g.id}"><span class="mini">${mini?cover(g,true):''}</span><b>${esc(g.title)}${g.fav?IC.heart:''}</b><span>${esc(plat(g))}</span><span>${short(g.secs)}</span><span>${g.last?date(g.last):g.secs?'–':'Never'}</span><span>${g.size?bytes(g.size):'–'}</span></button>`).join('');
+      groups.map(([p,gs])=>heading(p,gs.length)+gs.map(lrow).join('')).join('');
   }
   setRange(el.querySelector('.range'));
 }
@@ -675,42 +832,50 @@ function spaceBody(load){
 let FY=null;
 function renderForYou(){
   fyShown=FY_PAGE;
-  $('#page').innerHTML=head('For you','Games you might like, picked from what you play.')+'<div class="fy"></div>';
+  $('#page').innerHTML=head('For you')+'<div class="fy"></div>';
   fyBody();
   invoke('for_you',{refresh:false}).then(v=>{FY=v;fyBody();if(fyDue(v))fyRefresh()}).catch(e=>toast(String(e),4000));
 }
 // worked out more than a day ago, or by an older version or with other choices
 const fyDue=v=>v.on&&(!v.at||v.stale||now()-v.at>=86400);
 // suggestions shown at first, and added each time "Show more" is pressed
-const FY_PAGE=12;
+const FY_PAGE=18;
 let fyShown=FY_PAGE;
 function fyRefresh(){
   if(FY)FY.busy=true;fyBody();
   invoke('for_you',{refresh:true}).then(v=>{FY=v;fyShown=FY_PAGE;fyBody()}).catch(e=>{if(FY){FY.busy=false;FY.note=String(e)}fyBody()});
 }
+const STORES={Steam:'Steam',Gog:'GOG',Epic:'Epic Games Store'};
+// a suggestion: its cover, its name, why in a few words, and where to get it for how much
+function fyCard(x){
+  const why=x.reason?.because_of?`Because you play ${x.reason.because_of}`:(x.reason?.text||'');
+  return `<div class="fycard"><div class="fyart">${x.cover_wide||x.cover_tall?`<img src="${esc(x.cover_wide||x.cover_tall)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${x.cover_wide?'':' class="tall"'}>`:'<span class="fall"></span>'}
+    ${x.description?`<p class="fydesc">${esc(x.description)}</p>`:''}</div>
+    <b>${esc(x.title)}</b><small title="${esc(x.reason?.text||'')}">${esc(why)}</small>
+    <div class="fyoffers">${x.offers.map(o=>`<button class="pill" data-offer="${esc(o.url)}">${esc(STORES[o.store]||o.store)}${o.price?.final_text?` · ${esc(o.price.final_text)}`:''}${o.price?.discount_percent?` <small>−${o.price.discount_percent}%</small>`:''}</button>`).join('')}</div></div>`;
+}
 function fyBody(){
   const el=$('.fy');if(!el||!FY)return;
-  const v=FY;
-  const disc=`<section class="disc"><h4>What switching this on sends</h4><p class="faint">Nothing leaves this PC until you switch it on. Then Launched asks these stores, at most once a day:</p>
-    <div class="dl">${v.disclosure.map(d=>`<div><b>${esc(d.store)}</b><small>${esc(d.host)}</small><p>${esc(d.purpose)}</p><p class="faint">Sent: ${esc(d.sent)}</p></div>`).join('')}</div>
-    <p class="faint">Prices are for ${esc(v.region)}, from your Windows region setting.</p></section>`;
-  const switches=`<section>${row('Show games you might like','Suggestions are worked out on this PC from the genres of games you play.',`<button class="sw${v.on?' on':''}" role="switch" aria-checked="${v.on}" data-fy="recs_on"></button>`)}
-    ${row('Ask Steam for tags','Sends the Steam app ids of up to 30 of your most played Steam games, for better suggestions.',`<button class="sw${v.tag_lookup?' on':''}" role="switch" aria-checked="${v.tag_lookup}" data-fy="recs_tags"${v.on?'':' disabled'}></button>`)}</section>`;
-  if(!v.on){el.innerHTML=switches+disc;return}
-  const r=v.recs;
-  const card=x=>`<div class="fycard">${x.cover_wide?`<img src="${esc(x.cover_wide)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<span class="fall"></span>'}<div><b>${esc(x.title)}</b><p>${esc(x.reason?.text||'')}</p>
-    ${x.description?`<p class="faint">${esc(x.description)}</p>`:''}<div class="btns">${x.offers.map(o=>`<button class="pill" data-offer="${esc(o.url)}">${esc(({Steam:'Steam',Gog:'GOG',Epic:'Epic Games Store'})[o.store]||o.store)}${o.price?.final_text?` · ${esc(o.price.final_text)}`:''}${o.price?.discount_percent?` <small>−${o.price.discount_percent}%</small>`:''}</button>`).join('')}</div></div></div>`;
-  const all=r?.suggestions||[],shown=all.slice(0,fyShown);
-  el.innerHTML=`${v.busy?'<p class="note">Looking for games you might like…</p>':''}${v.note?`<p class="note">${esc(v.note)}</p>`:''}${v.hint&&!v.tag_lookup?`<p class="note">${esc(v.hint)}</p>`:''}
-    ${all.length?`<div class="fygrid">${shown.map(card).join('')}</div>${all.length>shown.length?`<div class="fymore"><button class="pill" data-act="fymore">Show more</button><span class="faint">${shown.length} of ${all.length}</span></div>`:''}`:v.busy||v.note?'':'<p class="note">No suggestions yet.</p>'}
-    ${v.at?`<p class="faint">Suggestions as of ${timeText(v.at)}. They are refreshed at most once a day.</p>`:''}${switches}${disc}`;
+  const v=FY,all=v.recs?.suggestions||[],shown=all.slice(0,fyShown);
+  el.innerHTML=all.length?`<div class="fygrid">${shown.map(fyCard).join('')}</div>${all.length>shown.length?`<div class="fymore"><button class="pill" data-act="fymore">Show more</button></div>`:''}`
+    :`<p class="note">${v.busy?'Looking for games you might like…':esc(v.note||'No suggestions yet. Check back after you have played a few games.')}</p>`;
+  fyWatch();
+}
+// more suggestions are added as the end of the list comes into view
+let fyObs=null;
+function fyWatch(){
+  fyObs?.disconnect();
+  const more=$('.fymore');if(!more||!('IntersectionObserver' in window))return;
+  fyObs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))fyMore()},{root:$('#page'),rootMargin:'0px 0px 400px 0px'});
+  fyObs.observe(more);
 }
 
 // the next suggestions are added below the ones already shown, keeping the place on the page
 function fyMore(){
   const grid=$('.fy .fygrid'),all=FY?.recs?.suggestions||[];if(!grid)return;
-  const from=fyShown;fyShown=Math.min(all.length,fyShown+FY_PAGE);
-  fyBody();
+  if(fyShown>=all.length)return;
+  const from=fyShown,top=$('#page').scrollTop;fyShown=Math.min(all.length,fyShown+FY_PAGE);
+  fyBody();$('#page').scrollTop=top;
   $$('.fy .fycard').slice(from).forEach((c,i)=>motion(c,{opacity:0,transform:'translateY(18px)'},{delay:i*30,duration:500}));
 }
 
@@ -788,10 +953,27 @@ function statsBody(){
 }
 
 /* ---------- details page ---------- */
+// Launched passes launch options only to a game started from its own program
+const takesOptions=d=>d&&d.kind==='exe'&&/\.exe$/i.test(d.target||'');
+const ARTS=[['cover','Cover'],['background','Background'],['logo','Logo']];
+// each launcher and imported file apart; the total is the larger of them, never the sum
+function sourcesHTML(g,d){
+  if(!d)return '';
+  const list=d.history?.sources||[];
+  if(!list.length)return `<dt>Reported by the launcher</dt><dd>${hrs(Math.max(0,g.secs-d.recorded))}</dd>`;
+  return list.map(s=>`<dt>${esc(s.label)}${s.origin==='file'?' (imported file)':''}</dt><dd>${s.seconds!=null?hrs(s.seconds):'No hours'}${s.last_played?` · last played ${date(s.last_played)}`:''}</dd>`).join('')+
+    `<dt></dt><dd class="faint">The total is the largest of these, never their sum.</dd>`;
+}
 function renderDetails(){
   const g=DT.g;if(!g)return goBack();
   backdrop(g);
-  const hidden=HIDDEN.includes(g),genres=split(g.genres);
+  const hidden=HIDDEN.includes(g),genres=split(g.genres),d=DT.info,cu=d?.custom||{};
+  const tags=split(g.tags),cols=split(g.cols);
+  const others=counted([...GAMES,...HIDDEN],x=>x.cols).map(([c])=>c).filter(c=>!cols.includes(c)).slice(0,8);
+  const launch=!d?'':takesOptions(d)?`<div class="form"><label><span>Arguments</span><input class="field" data-field="largs" value="${esc(d.args||'')}" placeholder="e.g. -windowed -novid" spellcheck="false" maxlength="2000"></label>
+          <label><span>Start in</span><input class="field" data-field="lwd" value="${esc(d.wd||'')}" placeholder="The game's own folder" spellcheck="false"></label>
+          <button class="pill" data-act="launchsave">Save</button>${cu.launch?'<button class="link" data-act="launchreset">Use the original options</button>':''}</div>`
+    :`<p class="faint">${esc(plat(g))} starts this game, so its launch options are set there.</p>`;
   $('#page').innerHTML=`<div class="dhero">
     <button class="link back" data-act="back">${IC.back}Back</button>
     <div class="dtitle">${titleHTML(g)}</div>
@@ -800,16 +982,16 @@ function renderDetails(){
   </div>
   <div class="dcols">
     <div>
-      <section><h4>About</h4><p class="desc">${DT.info?.desc?esc(DT.info.desc):DT.info?'No description available for this game yet.':''}</p>
-        <dl>${g.dev?`<dt>Developer</dt><dd>${esc(g.dev)}</dd>`:''}${genres.length?`<dt>Genres</dt><dd>${esc(genres.join(', '))}</dd>`:''}<dt>Details from</dt><dd>Launched 1 library</dd></dl>
-        <div class="btns"><button class="pill" data-draft="Look up details and artwork">Look up details and artwork</button></div></section>
+      <section><h4>About</h4><p class="desc">${d?.desc?esc(d.desc):d?'No description available for this game yet.':''}</p>
+        <dl>${g.dev?`<dt>Developer</dt><dd>${esc(g.dev)}</dd>`:''}${genres.length?`<dt>Genres</dt><dd>${esc(genres.join(', '))}</dd>`:''}</dl>
+        <button class="link" data-act="detlook">${d?.desc?'Refresh artwork and details':'Look up artwork and details'}</button></section>
       <section><h4>Playtime</h4><div class="kpis small">
         <div><b class="hot">${hours(g.secs)}<small> h</small></b><small>Total</small></div>
-        <div><b>${DT.info?DT.info.sessions:'–'}</b><small>Sessions recorded</small></div>
+        <div><b>${d?d.sessions:'–'}</b><small>Sessions recorded</small></div>
         <div><b>${g.last?date(g.last):'Never'}</b><small>Last played</small></div>
-        <div><b>${DT.info?.first?date(DT.info.first):'–'}</b><small>First session</small></div></div>
-        <dl><dt>Recorded by Launched</dt><dd>${DT.info?hrs(DT.info.recorded):''}</dd><dt>Reported by the launcher</dt><dd>${DT.info?hrs(Math.max(0,g.secs-DT.info.recorded)):''}</dd></dl>
-        ${DT.info?row('Record play time',DT.info.track==null&&!DT.info.track_default?'Off by default: this looks like a utility that runs all the time.':set('track_play')?'':'Recording is switched off in Settings.',`<button class="sw${(DT.info.track??DT.info.track_default)?' on':''}" role="switch" aria-checked="${!!(DT.info.track??DT.info.track_default)}" data-track="${g.id}"></button>`):''}</section>
+        <div><b>${d?.first?date(d.first):'–'}</b><small>First session</small></div></div>
+        <dl><dt>Recorded by Launched</dt><dd>${d?hrs(d.recorded):''}</dd>${sourcesHTML(g,d)}</dl>
+        ${d?row('Record play time',d.track==null&&!d.track_default?'Off by default: this looks like a utility that runs all the time.':set('track_play')?'':'Recording is switched off in Settings.',`<button class="sw${(d.track??d.track_default)?' on':''}" role="switch" aria-checked="${!!(d.track??d.track_default)}" data-track="${g.id}"></button>`):''}</section>
     </div>
     <div>
       <section><h4>Install</h4><dl>
@@ -817,92 +999,310 @@ function renderDetails(){
         <dt>Folder</dt><dd>${g.dir?`<span class="path">${esc(g.dir)}</span>`:'Not known'}${g.folder?` <button class="link" data-act="folder">${IC.folder}Open</button>`:''}</dd>
         <dt>On disk</dt><dd>${g.size?bytes(g.size):'Not known'}</dd>
         <dt>Added</dt><dd>${g.added?date(g.added):'Not known'}</dd>
-        <dt>Starts with</dt><dd class="path">${DT.info?esc(DT.info.target):''}</dd></dl>
-        <h5>Launch options</h5>
-        <div class="form"><label><span>Arguments</span><input class="field" data-draftfield value="${esc(DT.info?.args||'')}" placeholder="e.g. -windowed -novid" spellcheck="false"></label>
-          <label><span>Start in</span><input class="field" data-draftfield value="${esc(DT.info?.wd||'')}" placeholder="The game's own folder" spellcheck="false"></label>
-          <button class="pill" data-draft="Save launch options">Save</button></div></section>
+        <dt>Starts with</dt><dd class="path">${d?esc(d.target):''}</dd></dl>
+        ${d?.copies?.length?`<h5>Installed copies</h5><div class="copies">${d.copies.map(c=>`<div class="copy"><div><b>${esc(platName(c.platform))}</b>${c.main?' <small class="faint">Play starts this one</small>':''}${!c.available?' <small class="bad">Unavailable</small>':''}${c.dir?`<span class="path">${esc(c.dir)}</span>`:''}</div>
+          <button class="link" data-act="copyplay" data-copy="${c.id}">${IC.play}Play this one</button>${c.main?'':`<button class="link" data-act="copydefault" data-copy="${c.id}">Make default</button>`}</div>`).join('')}</div>`:''}
+        <h5>Launch options</h5>${launch}</section>
       <section><h4>Organise</h4>
-        <div class="frow">${split(g.tags).map(t=>`<button class="opt tag" data-draft="Remove tag">#${esc(t)} ×</button>`).join('')||'<span class="faint">No tags</span>'}</div>
-        <div class="form inline"><input class="field" data-draftfield placeholder="Add a tag" spellcheck="false"><button class="pill" data-draft="Add tag">Add</button></div>
-        <div class="frow">${split(g.cols).map(c=>`<button class="opt on" data-draft="Leave collection">${esc(c)}</button>`).join('')}<button class="opt ghost" data-draft="New collection">${IC.plus}New</button></div></section>
-      <section><h4>Customise</h4><div class="btns">
-        ${['Set cover','Set background','Set logo','Rename','Desktop shortcut','Refresh details'].map(l=>`<button class="pill" data-draft="${l}">${l}</button>`).join('')}
+        <h5>Tags</h5>
+        <div class="frow">${tags.map(t=>`<button class="opt tag" data-tagdel="${esc(t)}" aria-label="Remove the tag ${esc(t)}">#${esc(t)} ×</button>`).join('')||'<span class="faint">No tags</span>'}</div>
+        <div class="form inline"><input class="field" data-field="tagadd" placeholder="Add a tag" spellcheck="false" maxlength="40"><button class="pill" data-act="tagadd">Add</button></div>
+        <h5>Collections</h5>
+        <div class="frow">${cols.map(c=>`<button class="opt on" data-coldel="${esc(c)}" title="Take it out of ${esc(c)}">${esc(c)} ×</button>`).join('')||'<span class="faint">In no collection</span>'}${others.map(c=>`<button class="opt ghost" data-coladd="${esc(c)}">${IC.plus}${esc(c)}</button>`).join('')}</div>
+        <div class="form inline"><input class="field" data-field="coladd" placeholder="New collection" spellcheck="false" maxlength="40"><button class="pill" data-act="coladd">Add</button></div></section>
+      <section><h4>Customise</h4>
+        <div class="arts">${ARTS.map(([k,l])=>`<div><button class="pill" data-art="${k}">Set ${l.toLowerCase()}</button>${cu[k]?`<button class="link" data-artreset="${k}">Use the original ${l.toLowerCase()}</button>`:''}</div>`).join('')}</div>
+        <div class="btns"><button class="pill" data-act="rename">Rename</button><button class="pill" data-act="shortcut">Desktop shortcut</button>
         <button class="pill" data-act="${hidden?'unhide':'hide'}">${hidden?'Unhide':'Hide'}</button>
         ${launchedOnly(g)?'':'<button class="pill" data-act="uninstall">Uninstall</button>'}<button class="pill" data-act="removeg">Remove from Launched</button>
       </div></section>
     </div>
   </div>`;
-  if(!DT.info)invoke('details',{id:g.id}).then(d=>{if(DT.g===g&&view==='details'){DT.info=d;renderDetails()}}).catch(()=>{});
+  if(!d)invoke('details',{id:g.id}).then(x=>{if(DT.g===g&&view==='details'){DT.info=x;renderDetails()}}).catch(()=>{});
+}
+// after a change to a game: read the library again and redraw, keeping the page's place
+function changed(msg){
+  const top=$('#page').scrollTop;
+  wanted=null;
+  return relib(true).then(()=>{if(view==='details')$('#page').scrollTop=top;if(msg)toast(msg,2600)});
+}
+function setArt(g,kind){
+  invoke('set_art',{id:g.id,kind}).then(done=>{if(done)changed(`The new ${kind} is set.`)}).catch(e=>toast(String(e),4500));
+}
+function resetArt(g,kind){
+  invoke('reset_art',{id:g.id,kind}).then(()=>changed(`Back to the original ${kind}.`)).catch(e=>toast(String(e),4500));
+}
+function openRename(g){
+  const d=DT.info,custom=d?.custom?.title;
+  const el=sheet(`<h3>Rename</h3><p class="ask-text">The new name is used everywhere in Launched, and stays when your library is read again.</p>
+    <input class="field wide" data-field="newname" value="${esc(g.title)}" maxlength="200" spellcheck="false" aria-label="New name">
+    <div class="ask">${custom?`<button class="pill" data-act="renamereset">Use “${esc(d.source_title)}”</button>`:''}<button class="pill" data-act="close">Cancel</button><button class="pill go" data-act="renamesave">Save</button></div>`,'Rename '+g.title);
+  const f=el.querySelector('input');f.focus();f.select();
+}
+function rename(g,title){
+  closeSheet();
+  invoke('rename',{id:g.id,title}).then(()=>changed(title?'Renamed.':'The original name is back.')).catch(e=>toast(String(e),4500));
+}
+function setLabels(g,collections,list){
+  // the saved list is kept at once, so a second quick change builds on this one
+  g[collections?'cols':'tags']=list.join('|');
+  invoke('set_labels',{id:g.id,collections,labels:list}).then(saved=>{g[collections?'cols':'tags']=saved.join('|');return changed()}).catch(e=>{toast(String(e),4500);changed()});
+}
+function addLabel(g,collections){
+  const f=$(`#page [data-field=${collections?'coladd':'tagadd'}]`),v=(f?.value||'').trim();
+  if(!v){f?.focus();return}
+  const list=split(collections?g.cols:g.tags);
+  if(list.some(x=>x.toLowerCase()===v.toLowerCase())){toast(collections?`Already in ${v}.`:`Already tagged #${v}.`);return}
+  setLabels(g,collections,[...list,v]);
+}
+function saveLaunch(g){
+  const args=$('#page [data-field=largs]')?.value??'',wd=$('#page [data-field=lwd]')?.value??'';
+  invoke('set_launch',{id:g.id,args,wd}).then(()=>changed('Launch options saved.')).catch(e=>toast(String(e),5000));
+}
+function shortcut(g){
+  invoke('desktop_shortcut',{id:g.id}).then(name=>toast(`“${name}” is on your Desktop.`,3500)).catch(e=>toast(String(e),5000));
 }
 
 /* ---------- settings page ---------- */
 const STABS=[['appearance','Appearance'],['general','General'],['bigpicture','Big Picture'],['artwork','Artwork'],['launchers','Launchers'],['data','Data'],['about','About']];
 let ST='appearance';
-const sw=(k,on,wired)=>`<button class="sw${on?' on':''}" role="switch" aria-checked="${!!on}" data-${wired?'sw':'dsw'}="${k}"></button>`;
+const sw=(k,on)=>`<button class="sw${on?' on':''}" role="switch" aria-checked="${!!on}" data-sw="${k}"></button>`;
 const row=(label,help,ctl,id)=>`<div class="set"${id?` id="${id}"`:''}><div class="lab"><b>${label}</b>${help?`<small>${help}</small>`:''}</div><div class="ctl">${ctl}</div></div>`;
-const opts=(k,list,cur,wired)=>`<div class="opts">${list.map(([v,l])=>`<button class="opt${v===cur?' on':''}" data-${wired?'set':'dopt'}="${k}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
-const range=(k,min,max,step,val,unit,wired)=>`<div class="rng"><input type="range" class="range" min="${min}" max="${max}" step="${step}" value="${val}" data-${wired?'range':'drange'}="${k}" data-unit="${unit}"><output>${fmtRange(val,unit)}</output></div>`;
+const opts=(k,list,cur)=>`<div class="opts">${list.map(([v,l])=>`<button class="opt${v===cur?' on':''}" data-set="${k}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
+const range=(k,min,max,step,val,unit)=>`<div class="rng"><input type="range" class="range" min="${min}" max="${max}" step="${step}" value="${val}" data-range="${k}" data-unit="${unit}"><output>${fmtRange(val,unit)}</output></div>`;
 const fmtRange=(v,unit)=>unit==='%'?Math.round(v*100)+'%':unit==='x'?(+v).toFixed(2)+'×':String(Math.round(v));
-const btn=(l,draft=l,cls='')=>`<button class="pill ${cls}" data-draft="${esc(draft)}">${l}</button>`;
+const btn=(l,a,cls='',extra='')=>`<button class="pill ${cls}" data-act="${a}"${extra}>${l}</button>`;
+// a setting as the app reads it: Launched 2's own choice, then Launched 1's, then the default
+const pref=k=>SET[k]??V1[k]??DEFAULTS[k];
 function renderSettings(){
   $('#page').innerHTML=head('Settings','Make Launched yours.')+tabsHTML(STABS,ST,'stab')+`<div class="sets">${settingsBody()}</div>`;
   $$('#page .range').forEach(setRange);
+  settingsLoad();
+}
+// what some tabs read from the app when they open
+function settingsLoad(){
+  if(ST==='general'&&!FY)recsInfo();
+  if(ST==='general'||ST==='about')selfInfo();
+  if(ST==='data')loadBackups();
+  if(ST==='artwork')artInfo();
+  if(ST==='launchers'){histInfo();emuInfo()}
 }
 function settingsBody(){
-  const theme=v1('theme','Dark'),acc=set('accent').toLowerCase();
+  const theme=pref('theme'),acc=String(set('accent')).toLowerCase();
   const sec=(t,rows)=>`<section><h4>${t}</h4>${rows}</section>`;
   switch(ST){
   case 'appearance':return sec('You',row('Your name','Used in the greeting on Home. Leave it empty to use the name from Launched 1, or your Windows name.',`<input class="field" data-field="name" value="${esc(set('name'))}" placeholder="${esc(V1.display_name||LIB.account||'')}" spellcheck="false" maxlength="40">`))+
-    sec('Look',row('Theme','',opts('theme',[['Dark','Dark'],['Light','Light'],['Glass','Glass']],theme))+
-      (theme==='Glass'?row('Clarity','How see-through Glass is.',range('glass_clarity',0,1,.01,v1('glass_clarity',.5),'%')):'')+
+    sec('Look',row('Theme','',opts('theme',[['Dark','Dark'],['Light','Light'],['Glass','Glass']],theme,true))+
+      (theme==='Glass'?row('Clarity','How see-through Glass is.',range('glass_clarity',0,1,.01,pref('glass_clarity'),'%',true)):'')+
       row('Accent colour','Buttons, highlights and underlines.',`<div class="sws">${ACCENTS.map(([n,c])=>`<button class="swc${acc===c?' on':''}" style="--c:${c}" data-accent="${c}" aria-label="${n}" title="${n}"></button>`).join('')}</div>`)+
       row('Custom colour','Any colour as a hex code.',`<input class="field short" data-field="accent" value="${esc(ACCENTS.some(a=>a[1]===acc)?'':set('accent'))}" placeholder="#8754F5" spellcheck="false" maxlength="7">`))+
     sec('Interface',row('Reduce motion','Calmer transitions and no ambient animation.',sw('reduce_motion',set('reduce_motion'),true))+
       row('Interface scale','Makes everything larger or smaller.',range('ui_scale',.8,1.6,.05,set('ui_scale'),'x',true))+
       row('Card size','Size of covers in the Library grid.',range('card_size',.7,1.5,.05,set('card_size'),'x',true)))+
-    sec('Setup',row('Run setup again','Walk through the first-run setup once more.',btn('Run setup')));
-  case 'general':return sec('Startup and window',row('Start with Windows','Only for your Windows account.',sw('start_with_windows',v1('start_with_windows',false)))+
-      row('Start minimised to tray','Only applies when the close button hides to the tray.',sw('start_minimized',v1('start_minimized',false)))+
-      row('Close button hides to tray','Launched keeps running in the notification area.',sw('close_to_tray',v1('close_to_tray',false)))+
-      row('Minimise when you launch a game','Launched gets out of the way, and uses almost nothing while you play.',sw('minimize_on_launch',set('minimize_on_launch'),true)))+
+    sec('Setup',row('Run setup again','Walk through the first-run setup once more.',btn('Run setup','setup')));
+  case 'general':return sec('Startup and window',row('Start with Windows','Only for your Windows account.',sw('start_with_windows',pref('start_with_windows'),true))+
+      row('Start minimised to tray','Only applies when the close button hides to the tray.',sw('start_minimized',pref('start_minimized'),true))+
+      row('Close button hides to tray','Launched keeps running in the notification area. Right-click its icon to play a recent game or quit.',sw('close_to_tray',pref('close_to_tray'),true))+
+      row('When a game starts','What Launched does when you press Play. Out of the way, it uses almost nothing while you play.',opts('on_game_start',[['tray','Close to tray'],['minimise','Minimise'],['stay','Stay open']],gameStart())))+
     sec('Play time',row('Record play time','Launched notices when a game is running and keeps the time, even for games started elsewhere. Utilities that run all the time are left out; you can change that per game.',sw('track_play',set('track_play'),true)))+
-    sec('Recommendations',row('Show games you might like','Off until you switch it on. See For you for what it sends.',sw('recs_on',set('recs_on'),true))+
-      row('Ask Steam for tags','Only with recommendations on.',sw('recs_tags',set('recs_on')&&set('recs_tags'),true).replace('<button','<button'+(set('recs_on')?'':' disabled'))))+
-    sec('Updates',row('Check for updates on startup','',sw('check_updates_on_start',v1('check_updates_on_start',true)))+
-      row('Installed version',`Launched ${esc(LIB.version||'')}`,btn('Check now')))+
+    sec('Games you might like',row('Show games you might like','Adds a For you page. Suggestions are worked out on this PC from the games you play.',sw('recs_on',set('recs_on'),true))+
+      row('Ask Steam for tags','Sends the Steam app ids of up to 30 of your most played Steam games, for closer suggestions. Only with suggestions on.',sw('recs_tags',set('recs_on')&&set('recs_tags'),true).replace('<button','<button'+(set('recs_on')?'':' disabled')))+
+      `<div class="recsinfo">${recsHTML()}</div>`)+
+    (TG?sec('Friends',row('Play together','Join friends with a code and pick a game you all have. Off: nothing connects.',sw('together_on',pref('together_on'),true))):'')+
+    sec('Updates',row('Check for updates on startup','A newer Launched downloads in the background.',sw('check_updates_on_start',pref('check_updates_on_start'),true))+
+      row('Install updates automatically','A downloaded update installs when you close Launched.',sw('auto_install_updates',pref('auto_install_updates'),true))+
+      `<div class="selfupd">${selfHTML()}</div>`)+
     sec('Hidden games',HIDDEN.length?HIDDEN.slice().sort((a,b)=>a.n.localeCompare(b.n)).map(g=>row(esc(g.title),esc(plat(g)),`<button class="pill" data-unhide="${g.id}">Show again</button>`)).join('')
       :row('No hidden games','Hide a game from its menu to keep it out of sight. It will be listed here.',''));
-  case 'bigpicture':return sec('Big Picture',row('Big Picture mode','A full-screen view made for the couch and a controller.',btn('Open Big Picture','Open Big Picture','go'))+
-      row('Start in Big Picture','Open straight into Big Picture.',sw('bp_start',v1('bp_start',false)))+
-      row('Shortcut','Switch to Big Picture from anywhere in Launched.','<kbd class="big">F10</kbd>'))+
-    sec('Controller',row('Use a controller','Navigate with a gamepad when one is connected.',sw('bp_pad',v1('bp_pad',true)))+
-      row('Open with the Guide button','Press the controller\'s Guide button to bring Launched forward.',sw('bp_guide',v1('bp_guide',false))));
-  case 'artwork':return sec('Online lookup',row('Fetch artwork and details','Uses public Steam store data.',sw('online_metadata',v1('online_metadata',true)))+
-      row('SteamGridDB API key','Optional, your own. '+(V1.has_artwork_key?'A key is set in Launched 1.':'Not set.'),`<input class="field" type="password" data-draftfield placeholder="Paste your key" spellcheck="false" autocomplete="off">`))+
-    sec('Cache',row('Clear artwork cache','Downloaded artwork is fetched again when needed.',btn('Clear artwork cache'))+
-      row('Refresh original game covers','',btn('Refresh covers','Refresh original game covers')));
-  case 'launchers':{
-    const hrsOf=p=>GAMES.filter(g=>g.platform===p);
-    return sec('Recorded launcher hours',row('Import hours when Launched opens','Reads the hours your launchers have recorded.',sw('import_launcher_playtime',v1('import_launcher_playtime',true)))+
-      ['steam','epic','xbox','gog'].map(p=>{const l=hrsOf(p),s=l.reduce((a,g)=>a+g.secs,0);return row(platName(p),`${plural(l.filter(g=>g.secs).length,'game')} with hours · ${hours(s)} h`,btn('Open launcher',`Open ${platName(p)}`))}).join('')+
-      row('Sync recorded hours','',btn('Sync now','Sync recorded hours')))+
-    sec('History from other launchers',row('Import playtime file','A JSON or CSV export from another launcher.',btn('Import playtime file…')));}
-  case 'data':return sec('Backups',row('Automatic backups','Once a day.',sw('auto_backup',v1('auto_backup',true)))+
-      row('Backups to keep','',range('backups_to_keep',1,30,1,v1('backups_to_keep',7),''))+
-      row('Back up now',V1.last_backup?`Last backup ${date(V1.last_backup)}`:'',btn('Back up now')+btn('Open backup folder')))+
-    sec('Import and export',row('Export library data','Favourites, hidden games, titles, tags, collections and settings. Never your API key.',btn('Export…','Export library data'))+
-      row('Import library data','',btn('Import…','Import library data')))+
+  case 'bigpicture':return sec('Big Picture',row('Use Big Picture','Turn off to remove it completely.',sw('big_picture',bpOn(),true))+(!bpOn()?'':row('Big Picture mode','A full-screen view made for the couch and a controller.',btn('Open Big Picture','bigpicture','go'))+
+      row('Start in Big Picture','Open straight into Big Picture.',sw('bp_start',pref('bp_start'),true))+
+      row('Shortcut','Switch to Big Picture from anywhere in Launched.','<kbd class="big">F10</kbd>')))+(!bpOn()?'':
+    sec('Controller',row('Use a controller','Navigate with a gamepad when one is connected. Start opens Big Picture while Launched is in front.',sw('bp_pad',pref('bp_pad'),true))+
+      row('Open with the Guide button','Press the controller\'s Guide button to bring Launched forward in Big Picture, even from another program.',sw('bp_guide',pref('bp_guide'),true))));
+  case 'artwork':return sec('Online lookup',row('Fetch artwork and details','Covers, backgrounds, logos and descriptions from the Steam, Microsoft and GOG stores, by the ids your games already have. Off: only pictures already on this PC are used.',sw('online_metadata',pref('online_metadata'),true))+
+      row('SteamGridDB API key','Optional, your own, for pictures the stores do not have. Kept on this PC only, never exported.',`<input class="field" type="password" data-field="sgdb" placeholder="${ART_STATE?.has_key?'A key is saved. Paste a new one, or clear it':'Paste your key'}" spellcheck="false" autocomplete="off" maxlength="100"><button class="pill" data-act="sgdbsave">Save</button>`))+
+    `<div class="artinfo">${artHTML()}</div>`;
+  case 'launchers':return sec('Recorded launcher hours',row('Import hours when Launched opens','Reads the hours and dates your launchers saved on this PC. Nothing is sent anywhere, and nothing is ever added twice.',sw('import_launcher_playtime',pref('import_launcher_playtime'),true))+
+      `<div class="histinfo">${histHTML()}</div>`+
+      row('Sync recorded hours',HIST?.at?`Last read ${timeText(HIST.at)}`:'',btn(HIST_BUSY?'Reading…':'Sync now','histsync','',HIST_BUSY?' disabled':'')))+
+    sec('Emulators',`<div class="emus">${emusHTML()}</div>`)+
+    sec('History from other launchers',row('Import playtime file','A JSON or CSV file with titles and hours, exported from another launcher or written by hand.',btn('Import playtime file…','histfile')));
+  case 'data':return sec('Backups',row('Automatic backups','Once a day, while Launched is open.',sw('auto_backup',pref('auto_backup'),true))+
+      row('Backups to keep','',range('backups_to_keep',1,30,1,pref('backups_to_keep'),'',true))+
+      row('Back up now',BK?.last?`Last backup ${timeText(BK.last)}`:'',btn('Back up now','bknow')+btn('Open backup folder','bkopen'))+
+      `<div class="bklist">${bkHTML()}</div>`)+
+    sec('Import and export',row('Export library data','Favourites, hidden games, names, tags, collections, launcher hours and settings. Never your API key.',btn('Export…','export'))+
+      row('Import library data','A file exported from Launched 1 or 2. It only adds: favourites, tags and collections are added, nothing is taken away.',btn('Import…','import')))+
     sec('Storage',row('Launched data',`<span class="path">${esc(LIB.data||'')}</span>`,'<button class="pill" data-act="opendata">Open data folder</button>')+
       row('Launched 1 library',LIB.source?`<span class="path">${esc(LIB.source)}</span>`:'Not found on this PC',`<span class="faint">${LIB.source?'Imported, read-only':''}</span>`));
-  case 'about':return sec('Launched',row(`Launched ${esc(LIB.version||'')}`,'A fast, quiet game launcher for Windows.',btn('Open project page')))+
-    sec('Keyboard shortcuts',[['Ctrl K','Search'],['Ctrl 1, 2, 3, 4','Play, Library, Statistics, For you'],['← →','Browse covers'],['↑ ↓','Change shelf'],['Enter','Play'],['F','Favorite'],['R','Surprise me'],['Shift F10','Game menu'],['F10','Big Picture'],['Esc','Close or go back']]
-      .map(([k,l])=>row(l,'',`<kbd class="big">${k}</kbd>`)).join(''));
+  case 'about':return sec('Launched',row(`Launched ${esc(LIB.version||'')}`,'A fast, quiet game launcher for Windows.',btn('Open project page','project'))+`<div class="selfupd">${selfHTML()}</div>`)+
+    sec('Keyboard shortcuts',[['Ctrl K','Search'],['Ctrl 1, 2, 3, 4','Play, Library, Statistics, For you'],['← →','Browse covers'],['↑ ↓','Change shelf'],['Enter','Play'],['F','Favorite'],['R','Surprise me'],['Shift F10','Game menu'],['F10','Big Picture'],['F11','Full screen'],['Ctrl F','Search'],['Alt ← →','Back and forward'],['Esc','Close or go back']]
+      .filter(([k])=>k!=='F10'||bpOn()).map(([k,l])=>row(l,'',`<kbd class="big">${k}</kbd>`)).join(''));
   }
   return '';
 }
+/* updating Launched itself */
+let SELF=null;
+function selfInfo(){invoke('app_update').then(v=>{SELF=v;selfShow()}).catch(()=>{})}
+function selfShow(){$$('.selfupd').forEach(el=>el.innerHTML=selfHTML())}
+function selfHTML(){
+  const u=SELF;
+  if(!u)return row('Installed version',`Launched ${esc(LIB.version||'')}`,'');
+  const pct=u.progress&&u.progress[1]?Math.round(u.progress[0]/u.progress[1]*100):null;
+  const busy=u.checking||u.downloading;
+  const ctl=u.ready?btn('Restart to update','updrestart','go')
+    :u.available&&!u.can_self_update?btn('Get the installer','updinstaller','go')
+    :btn(u.checking?'Checking…':u.downloading?`Downloading${pct!=null?' '+pct+'%':'…'}`:'Check now','updcheck','',busy?' disabled':'');
+  const notes=u.available?'<button class="link" data-act="updnotes">What\'s new</button>':'';
+  return row('Installed version',`Launched ${esc(u.version)}${u.portable?' (portable)':''}${u.message?`<br>${esc(u.message)}`:''}`,ctl+notes);
+}
+/* backups */
+let BK=null;
+function loadBackups(){invoke('backups').then(v=>{BK=v;if(view==='settings'&&ST==='data'){$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange)}}).catch(e=>{const el=$('.bklist');if(el)el.innerHTML=`<p class="faint">${esc(String(e))}</p>`})}
+function bkHTML(){
+  if(!BK)return '<p class="faint">Reading backups…</p>';
+  if(!BK.list.length)return '<p class="faint">No backups yet.</p>';
+  return `<div class="bks">${BK.list.slice(0,10).map(b=>row(esc(b.made)+(b.before_restore?' · kept before a restore':''),bytes(b.bytes),btn('Restore…','bkrestore','',` data-name="${esc(b.name)}"`))).join('')}</div>`;
+}
+function askRestore(name){
+  const b=BK?.list.find(x=>x.name===name);if(!b)return;
+  sheet(`<h3>Restore the backup from ${esc(b.made)}?</h3><p class="ask-text">Your library goes back to how it was then: games, favourites, names, tags, collections, recorded play time and settings. The library as it is now is saved as a backup first, so you can come back to it.</p>
+    <div class="ask"><button class="pill" data-act="close">Cancel</button><button class="pill go" data-act="bkdo" data-name="${esc(name)}">Restore</button></div>`,'Restore a backup');
+}
+/* artwork */
+let ART_STATE=null;
+function artInfo(){invoke('art_state').then(v=>{ART_STATE=v;const el=$('.artinfo');if(el)el.innerHTML=artHTML();const f=$('[data-field=sgdb]');if(f&&v.has_key)f.placeholder='A key is saved. Paste a new one, or clear it'}).catch(()=>{})}
+function artHTML(){
+  const a=ART_STATE,l=a?.last;
+  const last=!a?'':a.running?'Looking for artwork now. Covers fill in as they arrive.':l?`Last look ${timeText(l.at)}: ${plural(l.files||0,'picture')} and ${plural(l.details||0,'description')} found for ${plural(l.games||0,'game')}.${l.offline?' Offline at the time.':''}${l.warning?' '+esc(l.warning):''}`:'Not run yet.';
+  return `<section><h4>Cache</h4>${row('Look for missing artwork',last,btn(a?.running?'Looking…':'Look now','artnow','',a?.running?' disabled':''))+
+    row('Refresh all artwork','Asks again for every game, also where nothing is missing. Your own pictures stay.',btn('Refresh covers','artforce'))+
+    row('Clear artwork cache',a?`${bytes(a.bytes||0)} downloaded. Fetched again when needed; your own pictures and Launched 1's stay.`:'',btn('Clear artwork cache','artclear'))}</section>`;
+}
+/* launcher history */
+let HIST=null,HIST_BUSY=false;
+const LAUNCHERS=[['steam','Steam'],['epic','Epic Games'],['xbox','Xbox'],['gog','GOG Galaxy']];
+function histInfo(){invoke('history_state').then(v=>{if(v)HIST=v;if(view==='settings'&&ST==='launchers'){const el=$('.histinfo');if(el)el.innerHTML=histHTML()}}).catch(()=>{})}
+function histHTML(){
+  const st=p=>HIST?.launchers?.find(l=>l.platform===p);
+  const said=s=>!s?'Not read yet.':s.status.state==='read'?`${plural(s.status.with_time,'game')} with hours`+(s.status.with_last_played?`, ${s.status.with_last_played} with dates`:''):s.status.state==='not_found'?'Not installed, or not signed in on this account.':s.status.state==='no_data'?esc(s.hint):'Could not be read: '+esc(s.status.reason||'');
+  return LAUNCHERS.map(([p,l])=>{const s=st(p),mine=GAMES.filter(g=>g.platform===p);return row(l,`${said(s)}${mine.length?` · ${plural(mine.length,'game')} in your library`:''}`,`<button class="pill" data-act="histopen" data-p="${p}">Open launcher</button>`)}).join('');
+}
+function histSync(){
+  if(HIST_BUSY)return;HIST_BUSY=true;if(ST==='launchers')$('.sets').innerHTML=settingsBody();
+  invoke('history_sync').then(r=>{HIST=r;toast(r.games?`Hours read for ${plural(r.games,'game')}.`:'No launcher had hours for games in your library.',4000)})
+    .catch(e=>toast(String(e),5000)).finally(()=>{HIST_BUSY=false;if(view==='settings'&&ST==='launchers')$('.sets').innerHTML=settingsBody()});
+}
+/* ---------- emulators ---------- */
+let EMUS=null;
+function emuInfo(){invoke('emulators').then(v=>{EMUS=v||[];const el=$('.emus');if(el)el.innerHTML=emusHTML()}).catch(()=>{})}
+function emusHTML(){
+  return (EMUS||[]).map((e,i)=>row(esc(e.name),`<span class="path">${esc(e.rom_dir)}</span>`,btn('Edit','emuedit','',` data-i="${i}"`)+btn('Remove','emudel','',` data-i="${i}"`))).join('')
+    +row('Add an emulator','Every ROM with a matching extension in the folder becomes a game.',btn('Add emulator…','emuadd'));
+}
+let EMU=-1;
+function emuSheet(i){
+  EMU=i;
+  const e=EMUS?.[i]||{name:'',exe:'',rom_dir:'',extensions:'',args:'{rom}'};
+  const field=(k,label,help,ph,browse)=>row(label,help,`<input class="field" data-field="emu_${k}" value="${esc(e[k])}" placeholder="${ph}" aria-label="${label}" spellcheck="false" autocomplete="off">${browse?btn('Browse…','emupick','',` data-k="${k}"`):''}`);
+  sheet(`<h3>${i<0?'Add an emulator':'Edit emulator'}</h3><div class="setup">${field('name','Name','','PlayStation 2')}${field('exe','Emulator program','','C:\\Emulators\\emulator.exe',true)}${field('rom_dir','ROM folder','','D:\\ROMs',true)}${field('extensions','Extensions','Separated by spaces.','iso cue chd')}${field('args','Arguments','{rom} is replaced by the ROM.','{rom}')}</div>
+    <div class="ask"><button class="pill" data-act="close">Cancel</button><button class="pill go" data-act="emusave">Save</button></div>`,'Emulator');
+}
+function emuStore(list){
+  return invoke('save_emulators',{list}).then(()=>{emuInfo();reload()});
+}
+/* ---------- the first-run setup, and again from Settings ---------- */
+let TG=false;
+const bpOn=()=>pref('big_picture')!==false;
+const gameStart=()=>['tray','minimise','stay'].includes(SET.on_game_start)?SET.on_game_start:SET.minimize_on_launch===false?'stay':'tray';
+// settings the app reads with `set`, which never takes Launched 1's value
+const OWN=['name','accent','ui_scale','card_size','reduce_motion','track_play','recs_on','recs_tags'];
+const setupGet=k=>k==='on_game_start'?gameStart():OWN.includes(k)?set(k):pref(k);
+function setupSet(k,v){
+  if(k==='name'){save(k,v);NAME=v||V1.display_name||LIB.account||'Player';greet(greeting(new Date().getHours()));return}
+  const done=saveNow(k,v).then(()=>{
+    if(k==='start_with_windows'||k==='start_minimized')return invoke('set_startup',{on:!!pref('start_with_windows'),minimized:!!pref('start_minimized')});
+    if(k==='online_metadata'&&v)invoke('art_refresh',{id:null,force:false}).catch(()=>{});
+  });
+  if(['theme','accent','reduce_motion'].includes(k))applyLook();
+  if(k==='ui_scale')invoke('zoom',{scale:v}).catch(()=>{});
+  if(['big_picture','bp_pad','bp_guide'].includes(k))padSync();
+  if(['track_play','recs_on','recs_tags'].includes(k)){if(k==='recs_on'&&!v)SET.recs_tags=false;FY=null;WEEK=null;navBar()}
+  if(k==='together_on'&&TG)Together.set(v);
+  return done;
+}
+function openSetup(){
+  if(typeof Setup==='undefined'||Setup.isOpen())return;
+  closeSearch();closeSheet();closeMenu();
+  if(TG)Together.close();
+  artInfo();
+  Setup.open({
+    get:setupGet,set:setupSet,
+    games:()=>GAMES.map(g=>({id:g.id,title:g.title,platform:g.platform,size:g.size,cover:g.cover?art('c',g):null})),
+    searching:()=>!!LIB.searching,
+    displayName:()=>V1.display_name||LIB.account||'',
+    together:()=>TG,
+    hasKey:()=>!!(ART_STATE?.has_key||V1.has_artwork_key),
+    artKey:key=>invoke('art_key',{key}).then(artInfo),
+    windowOp:op=>invoke('window_op',{op}).catch(()=>{}),
+    finish:()=>{
+      saveNow('setup_done',true).catch(e=>toast(String(e),4000));
+      if(view==='settings'){$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange)}
+    },
+  });
+}
+// switches the app acts on as soon as they change
+function switched(k,on,b){
+  const back=()=>{SET[k]=!on;b.classList.toggle('on',!on);b.setAttribute('aria-checked',!on)};
+  if(k==='start_with_windows'||k==='start_minimized'){
+    saveNow(k,on).then(()=>invoke('set_startup',{on:!!pref('start_with_windows'),minimized:!!pref('start_minimized')})).catch(e=>{back();saveNow(k,!on).catch(()=>{});toast(String(e),5000)});
+    return true;
+  }
+  if(k==='big_picture'){saveNow(k,on).then(()=>{padSync();if(view==='settings'){$('.sets').innerHTML=settingsBody()}}).catch(e=>{back();toast(String(e),4000)});return true}
+  if(k==='together_on'){saveNow(k,on).then(()=>Together.set(on)).catch(e=>{back();toast(String(e),4000)});return true}
+  if(['close_to_tray','auto_backup','online_metadata','import_launcher_playtime','check_updates_on_start','auto_install_updates','bp_start'].includes(k)){
+    saveNow(k,on).then(()=>{if(k==='online_metadata'&&on)invoke('art_refresh',{id:null,force:false}).then(artInfo).catch(()=>{})}).catch(e=>{back();toast(String(e),4000)});
+    return true;
+  }
+  if(k==='bp_pad'||k==='bp_guide'){saveNow(k,on).then(padSync).catch(e=>{back();toast(String(e),4000)});return true}
+  return false;
+}
+// the controller watch runs only while Big Picture wants it
+function padSync(){invoke('pad_watch',{on:bpOn()&&!!(pref('bp_pad')||pref('bp_guide'))}).catch(()=>{})}
+// the page tabs; For you is one only while suggestions are switched on
+const navHTML=()=>[['home','Play'],['library','Library'],['stats','Statistics'],...(set('recs_on')?[['foryou','For you']]:[])].map(([k,l])=>`<button${view===k?' class="on"':''} data-nav="${k}">${l}</button>`).join('')+'<i class="ink"></i>';
+function navBar(){const n=$('nav');if(!n)return;n.innerHTML=navHTML();ink(n)}
+// what the suggestions send, and to whom, read from the app; shown in Settings
+function recsHTML(){
+  const v=FY;
+  if(!v)return '<p class="faint">Reading what suggestions send…</p>';
+  return `${v.hint&&v.on&&!v.tag_lookup?`<p class="note">${esc(v.hint)}</p>`:''}<div class="disc"><p class="faint">Nothing leaves this PC until suggestions are switched on. Then Launched asks these stores, at most once a day:</p>
+    <div class="dl">${v.disclosure.map(d=>`<div><b>${esc(d.store)}</b><small>${esc(d.host)}</small><p>${esc(d.purpose)}</p><p class="faint">Sent: ${esc(d.sent)}</p></div>`).join('')}</div>
+    <p class="faint">Prices are for ${esc(v.region)}, from your Windows region setting.${v.at?` Suggestions as of ${timeText(v.at)}.`:''}</p></div>`;
+}
+function recsInfo(){
+  invoke('for_you',{refresh:false}).then(v=>{FY=v;const el=$('.recsinfo');if(el)el.innerHTML=recsHTML();if(fyDue(v))fyRefresh()}).catch(()=>{});
+}
+// the platform order for the Platform sort: moved up and down, saved, or set back
+function openPlatOrder(){sheet('<div class="porder"></div>','Platform order');platSheet()}
+function platSheet(){
+  const el=$('#sheet .porder');if(!el)return;
+  const present=new Set([...GAMES,...HIDDEN].map(g=>g.platform));
+  const list=platOrder().filter(p=>present.has(p));
+  el.innerHTML=`<h3>Platform order</h3><p class="ask-text">Games are grouped by platform in this order, A to Z inside each.</p>
+    <ol>${list.map((p,i)=>`<li><span>${esc(platName(p))}</span><button class="round small" data-act="platup" data-p="${esc(p)}" aria-label="Move ${esc(platName(p))} up"${i?'':' disabled'}>${IC.up}</button><button class="round small" data-act="platdown" data-p="${esc(p)}" aria-label="Move ${esc(platName(p))} down"${i<list.length-1?'':' disabled'}>${IC.down}</button></li>`).join('')}</ol>
+    <div class="ask"><button class="pill" data-act="platreset">Restore default</button><button class="pill go" data-act="close">Done</button></div>`;
+}
+function movePlat(p,d){
+  const present=new Set([...GAMES,...HIDDEN].map(g=>g.platform));
+  const list=platOrder().filter(x=>present.has(x)),i=list.indexOf(p),j=i+d;
+  if(i<0||j<0||j>=list.length)return;
+  [list[i],list[j]]=[list[j],list[i]];
+  SET.lib_platform_order=list;save('lib_platform_order',list);
+  platSheet();$(`#sheet [data-act=${d<0?'platup':'platdown'}][data-p="${CSS.escape(p)}"]`)?.focus();
+  if(view==='library')libResults();
+}
 function setRange(r){if(!r)return;const p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%');const o=r.nextElementSibling;if(o?.tagName==='OUTPUT')o.textContent=fmtRange(r.value,r.dataset.unit)}
-function draft(what){toast(`${what}: this part of the draft is not connected yet.`,2600)}
 
 /* ---------- search ---------- */
 const S={open:false,hits:[],at:0,shown:0};
@@ -962,7 +1362,7 @@ function start(lib){
   SET=lib.settings&&typeof lib.settings==='object'?lib.settings:{};V1=lib.v1&&typeof lib.v1==='object'?lib.v1:{};
   applyLook();
   [...GAMES,...HIDDEN].forEach(g=>{byId.set(g.id,g);g.n=norm(g.title);g.t=g.n.replace(/ /g,'')});
-  $('header').innerHTML=`<div class="brand" data-tauri-drag-region>${MARK}<em>Launched</em></div><nav><button class="on" data-nav="home">Play</button><button data-nav="library">Library</button><button data-nav="stats">Statistics</button><button data-nav="foryou">For you</button><i class="ink"></i></nav>
+  $('header').innerHTML=`<div class="brand" data-tauri-drag-region>${MARK}<em>Launched</em></div><nav>${navHTML()}</nav>
   <div class="tools" data-tauri-drag-region><button class="search" data-act="search">${IC.search}<span>Search</span><kbd>Ctrl K</kbd></button><button class="round" id="gear" data-act="settings" aria-label="Settings">${IC.set}</button>
   <div class="win">${[['min','Minimise'],['max','Maximise'],['close','Close']].map(([n,l])=>`<button data-win="${n}" aria-label="${l}">${IC[n==='close'?'x':n]}</button>`).join('')}</div></div>`;
   const hello=greeting(new Date().getHours());
@@ -994,11 +1394,40 @@ function start(lib){
   setTimeout(()=>loadUpdates(false),2500);
   if(TAURI){
     for(const ev of ['library-changed','played','searching'])TAURI.event.listen(ev,reload);
+    // artwork arriving in the background: tiles fill in, a few at a time
+    let arts;TAURI.event.listen('art',()=>{if(!arts)arts=setTimeout(()=>{arts=null;relib().catch(()=>{})},1800)});
+    TAURI.event.listen('art-done',()=>{if(view==='settings'&&ST==='artwork')artInfo()});
+    TAURI.event.listen('app_update',e=>{SELF=e.payload;selfShow()});
+    TAURI.event.listen('notice',e=>toast(String(e.payload),5000));
+    TAURI.event.listen('pad',e=>{if(typeof BigPicture==='undefined'||!bpOn()||(typeof Setup!=='undefined'&&Setup.isOpen()))return;if(e.payload==='guide'&&!pref('bp_guide'))return;BigPicture.pad(e.payload)});
     TAURI.event.listen('uninstalled',e=>{SPACE=null;toast(`${e.payload?.title||'The game'} was uninstalled.`,4000);reload()});
     let sizing;
     TAURI.event.listen('sizes',()=>{if(view==='library'&&LT==='space'&&!sizing)sizing=setTimeout(()=>{sizing=null;spaceBody(true)},1500)});
   }
+  bpInit();padSync();togetherInit();
+  if(!SET.setup_done&&!(V1.setup_done??!!lib.source))setTimeout(openSetup,1400);
+  else if(bpOn()&&pref('bp_start')&&typeof BigPicture!=='undefined')setTimeout(()=>BigPicture.open(),300);
   requestAnimationFrame(()=>invoke('ready').catch(()=>{}));
+}
+/* ---------- Play together ---------- */
+// nothing of it shows unless the app has a group server
+function togetherInit(){
+  invoke('together_enabled').then(async on=>{
+    if(!on||typeof Together==='undefined')return;
+    TG=true;
+    await Together.init({invoke,listen:(name,fn)=>TAURI.event.listen(name,fn),games:()=>GAMES,play,
+      name:()=>NAME,cover:g=>cover(g,true,true),coverUrl:g=>g.cover?art('c',g)+'&cors=1':null,
+      on:()=>pref('together_on')!==false,
+      onOpen:()=>{closeSearch();closeSheet();closeMenu()}});
+    if(view==='settings'){$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange)}
+  }).catch(()=>{});
+}
+/* ---------- Big Picture ---------- */
+function bpInit(){
+  if(typeof BigPicture==='undefined')return;
+  BigPicture.init({games:()=>GAMES,art,play,favorite,plat,hush,setting:k=>pref(k),calm:()=>calm,
+    onOpen:()=>{closeSearch();closeSheet();closeMenu()},
+    fullscreen:on=>TAURI?.window?.getCurrentWindow?TAURI.window.getCurrentWindow().setFullscreen(on):undefined});
 }
 // The greeting. Its shadow is drawn once, on a still copy of the words underneath, so the
 // flowing name does not make the whole heading's shadow be recomputed many times a second.
@@ -1024,11 +1453,13 @@ document.addEventListener('click',e=>{
   else if(d.uninstall)doUninstall(+d.uninstall,+d.inst,d.kind);
   else if(d.spun){const g=byId.get(+d.spun);if(g)uninstall(g,+d.inst)}
   else if(d.upd||d.updplay){const play=!!d.updplay;invoke('open_update',{appid:+(d.upd||d.updplay),play}).then(()=>{closeSheet();toast(play?'Steam will update the game, then start it.':'Opened the game in Steam.',3500)}).catch(e=>toast(String(e),4500))}
-  else if(d.ltab){LT=d.ltab;renderPage('library',true)}
-  else if(d.fy){if(b.disabled)return;const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',on);
-    if(d.fy==='recs_on'&&!on)SET.recs_tags=false;
-    saveNow(d.fy,on).then(()=>invoke('for_you',{refresh:false})).then(v=>{FY=v;fyBody();if(fyDue(v))fyRefresh()}).catch(e=>toast(String(e),4000))}
+  else if(d.ltab){if(d.ltab!==LT){remember();LT=d.ltab}renderPage('library',true)}
   else if(d.offer)invoke('open_offer',{url:d.offer}).catch(e=>toast(String(e),4000));
+  else if(d.art&&DT.g)setArt(DT.g,d.art);
+  else if(d.artreset&&DT.g)resetArt(DT.g,d.artreset);
+  else if(d.tagdel!==undefined&&DT.g)setLabels(DT.g,false,split(DT.g.tags).filter(t=>t!==d.tagdel));
+  else if(d.coldel!==undefined&&DT.g)setLabels(DT.g,true,split(DT.g.cols).filter(c=>c!==d.coldel));
+  else if(d.coladd!==undefined&&DT.g)setLabels(DT.g,true,[...split(DT.g.cols),d.coladd]);
   else if(d.track){const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',on);
     invoke('set_track',{id:+d.track,on}).then(()=>{if(DT.info)DT.info.track=on}).catch(e=>toast(String(e),4000))}
   else if(d.act==='close')closeSheet();
@@ -1042,17 +1473,15 @@ document.addEventListener('click',e=>{
   else if(d.filter){LS[d.filter]=!LS[d.filter];libFilters();libResults()}
   else if(d.col!==undefined){LS.col=LS.col===d.col?'':d.col;libFilters();libResults()}
   else if(d.tagf!==undefined){LS.tag=LS.tag===d.tagf?'':d.tagf;libFilters();libResults()}
-  else if(d.range){SR=d.range;pickTab(b.parentElement,'range',d.range);statsBody()}
-  else if(d.stab){ST=d.stab;pickTab(b.parentElement,'stab',d.stab);$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange);motion($('.sets'),{opacity:0,transform:'translateY(12px)'},{duration:450})}
+  else if(d.range){if(d.range!==SR)remember();SR=d.range;pickTab(b.parentElement,'range',d.range);statsBody()}
+  else if(d.stab){if(d.stab!==ST)remember();ST=d.stab;pickTab(b.parentElement,'stab',d.stab);$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange);settingsLoad();motion($('.sets'),{opacity:0,transform:'translateY(12px)'},{duration:450})}
   else if(d.sw){if(b.disabled)return;const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',on);
-    if(['track_play','recs_on','recs_tags'].includes(d.sw)){if(d.sw==='recs_on'&&!on)SET.recs_tags=false;FY=null;WEEK=null;saveNow(d.sw,on).catch(e=>toast(String(e),4000));if(d.sw==='recs_on')$('.sets').innerHTML=settingsBody()}
+    if(switched(d.sw,on,b)){}
+    else if(['track_play','recs_on','recs_tags'].includes(d.sw)){if(d.sw==='recs_on'&&!on)SET.recs_tags=false;FY=null;WEEK=null;saveNow(d.sw,on).then(()=>{if(d.sw.startsWith('recs'))recsInfo()}).catch(e=>toast(String(e),4000));if(d.sw==='recs_on'){navBar();$('.sets').innerHTML=settingsBody()}}
     else save(d.sw,on);
     if(d.sw==='reduce_motion')applyLook()}
-  else if(d.dsw){const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',on);DRAFT[d.dsw]=on}
-  else if(d.dopt){DRAFT[d.dopt]=d.v;if(d.dopt==='theme'){$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange)}else b.parentElement.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===b))}
-  else if(d.dplat!==undefined)b.classList.toggle('on');
+  else if(d.set){save(d.set,d.v);b.parentElement.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===b));if(d.set==='theme'){applyLook();if(view==='settings'&&$('#sheet').hidden){$('.sets').innerHTML=settingsBody();$$('.sets .range').forEach(setRange)}}}
   else if(d.accent){save('accent',d.accent);applyLook();$$('.swc').forEach(x=>x.classList.toggle('on',x===b));const f=$('[data-field=accent]');if(f)f.value=''}
-  else if(d.draft)draft(d.draft);
 });
 function pageAct(a,b){
   const g=view==='details'?DT.g:null;
@@ -1060,10 +1489,62 @@ function pageAct(a,b){
   if(a==='libreset'){Object.assign(LS,{plat:'',genre:'',avail:'',fav:false,hidden:false,tag:'',col:'',q:''});renderLibrary();return true}
   if(a==='opendata'){invoke('open_data').catch(e=>toast(String(e),4000));return true}
   if(a==='fymore'){fyMore();return true}
+  if(a==='libsort'){openList(b,SORTS,LS.sort,v=>{LS.sort=v;save('lib_sort',v);renderLibrary()});return true}
+  if(a==='librev'){LS.rev=!LS.rev;save('lib_rev',LS.rev);renderLibrary();return true}
+  if(a==='libplat'){const plats=counted(GAMES,g=>g.platform);openList(b,[['','All platforms'],...plats.map(([p,k])=>[p,`${platName(p)}  ·  ${k}`])],LS.plat,v=>{LS.plat=v;renderLibrary()});return true}
+  if(a==='platorder'){openPlatOrder();return true}
+  if(a==='coldelete'){const c=LS.col;if(!c)return true;sheet(`<h3>Delete ${esc(c)}?</h3><p class="ask-text">The games stay in your library; only the collection goes.</p>
+    <div class="ask"><button class="pill" data-act="close">Cancel</button><button class="pill go" data-act="coldo">Delete</button></div>`,'Delete a collection');return true}
+  if(a==='coldo'){const c=LS.col;closeSheet();const list=[...GAMES,...HIDDEN].filter(x=>split(x.cols).includes(c));
+    Promise.all(list.map(x=>invoke('set_labels',{id:x.id,collections:true,labels:split(x.cols).filter(y=>y!==c)}))).then(()=>{LS.col='';toast(`Deleted the collection ${c}.`,3000);relib().then(()=>{if(view==='library')renderLibrary()})}).catch(e=>toast(String(e),5000));return true}
+  const fail=e=>toast(String(e),5000);
+  if(a==='setup'){openSetup();return true}
+  if(a==='emuadd'){emuSheet(-1);return true}
+  if(a==='emuedit'){emuSheet(+b.dataset.i);return true}
+  if(a==='emudel'){const i=+b.dataset.i,e=EMUS?.[i];if(!e)return true;sheet(`<h3>Remove ${esc(e.name)}?</h3><p class="ask-text">Games it found leave the library; ones brought over from Launched 1 stay. Your files stay where they are.</p>
+    <div class="ask"><button class="pill" data-act="close">Cancel</button><button class="pill go" data-act="emudo" data-i="${i}">Remove</button></div>`,'Remove an emulator');return true}
+  if(a==='emudo'){const i=+b.dataset.i;closeSheet();emuStore(EMUS.filter((_,n)=>n!==i)).catch(e=>toast(String(e),5000));return true}
+  if(a==='emupick'){const k=b.dataset.k;invoke('pick_path',{folder:k==='rom_dir'}).then(p=>{const f=$(`[data-field=emu_${k}]`);if(p&&f)f.value=p}).catch(e=>toast(String(e),5000));return true}
+  if(a==='emusave'){
+    const val=k=>$(`[data-field=emu_${k}]`).value.trim();
+    const e={name:val('name'),exe:val('exe').replace(/^"|"$/g,''),rom_dir:val('rom_dir').replace(/^"|"$/g,''),extensions:val('extensions'),args:val('args')};
+    const list=[...(EMUS||[])];EMU<0?list.push(e):list[EMU]=e;
+    b.disabled=true;
+    emuStore(list).then(()=>{closeSheet();toast('Saved. Looking for its games…',3000)}).catch(x=>{b.disabled=false;toast(String(x),5000)});
+    return true}
+  if(a==='updcheck'){invoke('app_update_check').then(v=>{SELF=v;selfShow()}).catch(fail);return true}
+  if(a==='updrestart'){invoke('app_update_restart').catch(fail);return true}
+  if(a==='updinstaller'||a==='updnotes'){invoke('open_project',{which:'releases'}).catch(fail);return true}
+  if(a==='project'){invoke('open_project',{which:'project'}).catch(fail);return true}
+  if(a==='bknow'){b.disabled=true;invoke('backup_now').then(()=>{toast('Backed up.',3000);loadBackups()}).catch(fail).finally(()=>{b.disabled=false});return true}
+  if(a==='bkopen'){invoke('open_backups').catch(fail);return true}
+  if(a==='bkrestore'){askRestore(b.dataset.name);return true}
+  if(a==='bkdo'){closeSheet();invoke('restore_backup',{name:b.dataset.name}).then(()=>{toast('Restored. Reading the library again…',3000);setTimeout(()=>location.reload(),900)}).catch(fail);return true}
+  if(a==='export'){invoke('export_library').then(p=>{if(p)toast(`Saved to ${p}`,5000)}).catch(fail);return true}
+  if(a==='import'){invoke('import_library').then(r=>{if(!r)return;toast(`${plural(r.matched,'game')} matched, ${plural(r.changed,'game')} changed${r.unmatched?`, ${r.unmatched} not in your library`:''}.`,6000);if(r.settings)setTimeout(()=>location.reload(),1500)}).catch(fail);return true}
+  if(a==='artnow'||a==='artforce'){invoke('art_refresh',{id:null,force:a==='artforce'}).then(()=>{toast('Looking for artwork. Covers fill in as they arrive.',3500);setTimeout(artInfo,300)}).catch(fail);return true}
+  if(a==='artclear'){invoke('art_clear').then(n=>{toast(`Cleared ${bytes(n||0)} of artwork.`,3500);artInfo()}).catch(fail);return true}
+  if(a==='sgdbsave'){const f=$('[data-field=sgdb]'),v=(f?.value||'').trim();invoke('art_key',{key:v}).then(()=>{toast(v?'Key saved. It is used for pictures the stores do not have.':'Key removed.',4000);if(f)f.value='';artInfo()}).catch(fail);return true}
+  if(a==='histsync'){histSync();return true}
+  if(a==='histfile'){invoke('history_import').then(r=>{if(r)toast(`Hours read for ${plural(r[0],'game')}${r[1]?`; ${r[1]} entries matched no game here`:''}.`,5000)}).catch(fail);return true}
+  if(a==='histopen'){invoke('open_launcher',{platform:b.dataset.p}).catch(fail);return true}
+  if(a==='detlook'&&g){invoke('art_refresh',{id:g.id,force:true}).then(()=>toast(`Looking for artwork and details for ${g.title}…`,3500)).catch(fail);return true}
+  if(a==='platup'||a==='platdown'){movePlat(b.dataset.p,a==='platup'?-1:1);return true}
+  if(a==='platreset'){save('lib_platform_order',[]);SET.lib_platform_order=[];platSheet();if(view==='library')libResults();return true}
   if(!g)return false;
   if(a==='folder')invoke('open_folder',{id:g.id}).catch(e=>toast(String(e),4000));
   else if(a==='hide'||a==='unhide'){hideGame(g,a==='hide');setTimeout(()=>{if(view==='details')renderDetails()},400)}
   else if(a==='removeg')confirmRemove(g);
+  else if(a==='rename')openRename(g);
+  else if(a==='renamesave'){const v=$('#sheet [data-field=newname]')?.value.trim();if(v)rename(g,v)}
+  else if(a==='renamereset')rename(g,null);
+  else if(a==='shortcut')shortcut(g);
+  else if(a==='launchsave')saveLaunch(g);
+  else if(a==='copyplay')play(g,+b.dataset.copy);
+  else if(a==='copydefault')invoke('default_copy',{id:g.id,copy:+b.dataset.copy}).then(()=>{DT.info=null;return changed('Play now starts that copy.')}).catch(e=>toast(String(e),4500));
+  else if(a==='launchreset')invoke('set_launch',{id:g.id,args:null,wd:null}).then(()=>changed('Back to the original launch options.')).catch(e=>toast(String(e),4500));
+  else if(a==='tagadd')addLabel(g,false);
+  else if(a==='coladd')addLabel(g,true);
   else if(a==='uninstall')uninstall(g);
   else return false;
   return true;
@@ -1071,8 +1552,7 @@ function pageAct(a,b){
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.closest('#search')){findSoon(t.value);return}
-  if(t.dataset.range){setRange(t);const v=+t.value;if(t.dataset.range==='card_size'){$('.libres')?.style.setProperty('--card',v);$$('.range[data-range=card_size]').forEach(r=>{if(r!==t){r.value=v;setRange(r)}})}save(t.dataset.range,v)}
-  else if(t.dataset.drange){setRange(t);DRAFT[t.dataset.drange]=+t.value}
+  if(t.dataset.range){setRange(t);const v=+t.value;if(t.dataset.range==='card_size'){$('.libres')?.style.setProperty('--card',v);$$('.range[data-range=card_size]').forEach(r=>{if(r!==t){r.value=v;setRange(r)}})}save(t.dataset.range,v);if(t.dataset.range==='glass_clarity')applyLook()}
   else if(t.dataset.field==='libq'){LS.q=t.value;libResults()}
   else if(t.dataset.field==='name'){save('name',t.value.trim())}
   else if(t.dataset.field==='accent'){const v=t.value.trim();if(/^#[0-9a-f]{6}$/i.test(v)){save('accent',v);applyLook();$$('.swc').forEach(x=>x.classList.remove('on'))}}
@@ -1095,13 +1575,23 @@ document.addEventListener('contextmenu',e=>{
   if(t){openMenu(items[+t.dataset.i],e.clientX,e.clientY);return}
   if(e.target.closest('#home')&&!e.target.closest('.hoursbox,.shelves,.hints,.rail'))openMenu(items[sel],e.clientX,e.clientY);
 });
-document.addEventListener('pointerdown',e=>{if(!$('#menu').hidden&&!e.target.closest('#menu'))closeMenu()},true);
+document.addEventListener('pointerdown',e=>{if(e.button>2)return;if(!$('#menu').hidden&&!e.target.closest('#menu'))closeMenu()},true);
+// the mouse's back and forward buttons move through Launched's own history; the browser's
+// own navigation never runs, so the window can never go blank
+const SIDE={3:-1,4:1};
+document.addEventListener('mousedown',e=>{const dir=SIDE[e.button];if(!dir)return;e.preventDefault();e.stopPropagation();navigate(dir)},true);
+for(const t of ['mouseup','auxclick','pointerup'])document.addEventListener(t,e=>{if(SIDE[e.button]){e.preventDefault();e.stopPropagation()}},true);
 addEventListener('blur',()=>closeMenu());
 document.addEventListener('keydown',e=>{
   // this is an app, not a web page: no reloads, printing or find-in-page
-  if(e.key==='F5'||e.key==='F7'||(e.ctrlKey&&'rpfgju'.includes(e.key.toLowerCase())&&e.key.length===1)){e.preventDefault();return}
+  if(e.key==='F5'||e.key==='F7'||(e.ctrlKey&&'rpgju'.includes(e.key.toLowerCase())&&e.key.length===1)){e.preventDefault();return}
+  // Alt+Left and Alt+Right (and keyboards' own back and forward keys) work like the mouse buttons
+  const nav=e.altKey&&!e.ctrlKey&&!e.shiftKey?{ArrowLeft:-1,ArrowRight:1}[e.key]:{BrowserBack:-1,BrowserForward:1}[e.key];
+  if(nav){e.preventDefault();navigate(nav);return}
+  if(e.key==='F10'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();closeMenu();act('bigpicture');return}
   if(!$('#menu').hidden){menuKeys(e);return}
-  if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();S.open?closeSearch():act('search');return}
+  if(e.key==='F11'){e.preventDefault();const w=TAURI?.window?.getCurrentWindow?.();if(w)w.isFullscreen().then(f=>w.setFullscreen(!f)).catch(()=>{});return}
+  if(e.ctrlKey&&(e.key.toLowerCase()==='k'||e.key.toLowerCase()==='f')){e.preventDefault();S.open?closeSearch():act('search');return}
   if(S.open){
     if(e.key==='Escape'){e.preventDefault();closeSearch()}
     else if(e.key==='ArrowDown'){e.preventDefault();hitMove(1)}
@@ -1109,10 +1599,18 @@ document.addEventListener('keydown',e=>{
     else if(e.key==='Enter'){e.preventDefault();pick(S.hits[S.at])}
     return;
   }
-  if(!$('#sheet').hidden){if(e.key==='Escape')closeSheet();return}
-  if(e.ctrlKey&&!e.altKey&&!spinning&&['1','2','3','4'].includes(e.key)){e.preventDefault();go(['home','library','stats','foryou'][+e.key-1]);return}
+  if(!$('#sheet').hidden){
+    if(e.key==='Escape')closeSheet();
+    else if(e.key==='Enter'&&e.target.dataset?.field==='newname'){e.preventDefault();pageAct('renamesave')}
+    return;
+  }
+  if(e.ctrlKey&&!e.altKey&&!spinning&&['1','2','3','4'].includes(e.key)){e.preventDefault();const to=['home','library','stats','foryou'][+e.key-1];if(to!=='foryou'||set('recs_on'))go(to);return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const typingIn=e.target.matches?.('input,textarea');
+  if(view==='details'&&e.key==='Enter'&&typingIn){
+    const f=e.target.dataset.field,act={tagadd:'tagadd',coladd:'coladd',largs:'launchsave',lwd:'launchsave'}[f];
+    if(act){e.preventDefault();pageAct(act);return}
+  }
   if(view!=='home'){
     if(e.key==='Escape'){if(typingIn)e.target.blur();else goBack()}
     else if(view==='details'&&!typingIn&&((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu')){e.preventDefault();keyMenu=performance.now();const r=$('.dhero .actions [data-act=more]').getBoundingClientRect();openMenu(DT.g,r.left,r.bottom+8,r)}

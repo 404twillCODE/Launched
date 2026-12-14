@@ -96,7 +96,36 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE games ADD COLUMN user_wd TEXT;
      ALTER TABLE games ADD COLUMN user_tags TEXT;
      ALTER TABLE games ADD COLUMN user_cols TEXT;",
+    // 6: when each install was made, as Launched 1 recorded it (for sorting by Installed)
+    "ALTER TABLE installs ADD COLUMN installed_at INTEGER;",
+    // 7: hours and dates launchers and imported files recorded (see ledger.rs)
+    crate::ledger::MIGRATION,
+    // 8: Launched 1's id of each imported game, for its desktop shortcuts (`--launch <id>`)
+    "ALTER TABLE games ADD COLUMN v1_id INTEGER;",
+    // 9: artwork and details Launched 2 found itself (see artwork.rs). The user's own
+    // choices come first, then these or Launched 1's.
+    "ALTER TABLE games ADD COLUMN art_cover TEXT;
+     ALTER TABLE games ADD COLUMN art_background TEXT;
+     ALTER TABLE games ADD COLUMN art_logo TEXT;
+     ALTER TABLE games ADD COLUMN art_desc TEXT;
+     ALTER TABLE games ADD COLUMN art_dev TEXT;
+     ALTER TABLE games ADD COLUMN art_genres TEXT;",
+    // 10: the background came from the user's own choice in Launched 1, so it beats found art
+    "ALTER TABLE games ADD COLUMN v1_user_bg INTEGER NOT NULL DEFAULT 0;",
 ];
+
+/// The picture each slot shows: the user's own, then (for the backdrop) wide art found by
+/// Launched 2, then Launched 1's, then anything else found.
+pub const COVER_SQL: &str = "COALESCE(user_cover,cover,art_cover)";
+/// A background the user chose in Launched 1 (`v1_user_bg`) also beats found art.
+pub const BACKGROUND_SQL: &str = "COALESCE(user_background,CASE WHEN v1_user_bg=1 THEN background END,art_background,background)";
+pub const LOGO_SQL: &str = "COALESCE(user_logo,logo,art_logo)";
+
+fn with_art(sql: &str) -> String {
+    sql.replace("COVER", COVER_SQL)
+        .replace("BACKGROUND", BACKGROUND_SQL)
+        .replace("LOGO", LOGO_SQL)
+}
 
 /// A game as the interface needs it.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -108,6 +137,8 @@ pub struct GameRow {
     pub secs: i64,
     pub last: Option<i64>,
     pub added: Option<i64>,
+    /// When the game was installed, if known (the earliest of its installs).
+    pub inst: Option<i64>,
     pub dev: Option<String>,
     pub genres: String,
     pub size: Option<i64>,
@@ -147,6 +178,10 @@ pub struct Details {
     pub source_title: String,
     /// What the user changed here, so each change can be undone.
     pub custom: Custom,
+    /// Hours and dates from launchers and imported files, each source apart.
+    pub history: Option<history::GameHistory>,
+    /// Every copy still installed, when there is more than one (Steam and Epic, say).
+    pub copies: Vec<CopyRow>,
 }
 
 /// Which of a game's details the user changed in Launched 2.
@@ -164,6 +199,17 @@ pub struct Custom {
 pub struct Session {
     pub started_at: i64,
     pub secs: i64,
+}
+
+/// One installed copy of a game, for the Details page.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct CopyRow {
+    pub id: i64,
+    pub platform: String,
+    pub dir: Option<String>,
+    pub available: bool,
+    /// The copy Play starts.
+    pub main: bool,
 }
 
 /// What is needed to start a game.
@@ -228,6 +274,24 @@ impl Store {
     }
 
     fn init(mut conn: Connection) -> rusqlite::Result<Store> {
+        Store::migrate(&mut conn)?;
+        Ok(Store { conn })
+    }
+
+    /// The game Launched 1 knew by this id, if it is still in the library.
+    pub fn by_v1_id(&self, v1_id: i64) -> rusqlite::Result<Option<i64>> {
+        use rusqlite::OptionalExtension;
+        self.conn
+            .query_row(
+                "SELECT id FROM games WHERE v1_id=?1 AND removed=0 ORDER BY present DESC LIMIT 1",
+                [v1_id],
+                |r| r.get(0),
+            )
+            .optional()
+    }
+
+    /// Brings the tables up to this version (also after a backup was restored).
+    pub fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
         conn.execute_batch(SCHEMA)?;
         let version: usize = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         for (i, step) in MIGRATIONS
@@ -240,19 +304,34 @@ impl Store {
             tx.execute_batch(&format!("PRAGMA user_version = {}", i + 2))?;
             tx.commit()?;
         }
-        Ok(Store { conn })
+        Ok(())
+    }
+
+    /// The newest schema version this Launched knows.
+    pub fn schema_version() -> i64 {
+        MIGRATIONS.len() as i64 + 1
     }
 
     /// Games on show (`hidden` false) or the ones the user hid (`hidden` true).
     pub fn games(&self, hidden: bool) -> rusqlite::Result<Vec<GameRow>> {
         let mut st = self.conn.prepare(
-            "SELECT id,COALESCE(user_title,title),platform,favorite,imported_secs,last_played,added_at,
-                    developer,genres,size_bytes,install_dir,COALESCE(user_cover,cover) IS NOT NULL,
-                    COALESCE(user_background,background) IS NOT NULL,COALESCE(user_logo,logo) IS NOT NULL,
+            "SELECT id,COALESCE(user_title,title),platform,favorite,
+                    MAX(imported_secs,COALESCE(MAX_SECONDS,0)),
+                    NULLIF(MAX(COALESCE(last_played,0),COALESCE(LAST_PLAYED,0)),0),added_at,
+                    COALESCE(developer,art_dev),CASE WHEN genres='' THEN COALESCE(art_genres,'') ELSE genres END,
+                    size_bytes,install_dir,COVER IS NOT NULL,
+                    BACKGROUND IS NOT NULL,LOGO IS NOT NULL,
                     COALESCE(NULLIF(install_dir,''), CASE WHEN launch_kind='exe' THEN launch_target END) IS NOT NULL,
                     available,COALESCE(user_tags,tags),COALESCE(user_cols,collections),
-                    COALESCE(user_cover,'')||'|'||COALESCE(user_background,'')||'|'||COALESCE(user_logo,'')
-             FROM games WHERE present=1 AND removed=0 AND hidden=?1 ORDER BY id",
+                    COALESCE(COVER,'')||'|'||COALESCE(BACKGROUND,'')||'|'||COALESCE(LOGO,''),
+                    (SELECT MIN(i.installed_at) FROM installs i WHERE i.game_id=games.id AND i.gone=0)
+             FROM games WHERE present=1 AND removed=0 AND hidden=?1 ORDER BY id"
+                .replace("COVER", COVER_SQL)
+                .replace("BACKGROUND", BACKGROUND_SQL)
+                .replace("LOGO", LOGO_SQL)
+                .replace("MAX_SECONDS", crate::ledger::MAX_SECONDS_SQL)
+                .replace("LAST_PLAYED", crate::ledger::LAST_PLAYED_SQL)
+                .as_str(),
         )?;
         let rows = st.query_map([hidden], |r| {
             Ok(GameRow {
@@ -263,6 +342,7 @@ impl Store {
                 secs: r.get(4)?,
                 last: r.get(5)?,
                 added: r.get(6)?,
+                inst: r.get::<_, Option<i64>>(19)?.filter(|t| *t > 0),
                 dev: r.get(7)?,
                 genres: r.get(8)?,
                 size: r.get(9)?,
@@ -325,7 +405,7 @@ impl Store {
     pub fn details(&self, id: i64) -> rusqlite::Result<Option<Details>> {
         self.conn
             .query_row(
-                "SELECT id,description,launch_kind,launch_target,COALESCE(user_args,launch_args),
+                "SELECT id,COALESCE(description,art_desc),launch_kind,launch_target,COALESCE(user_args,launch_args),
                         COALESCE(user_wd,working_dir),track,title,user_title IS NOT NULL,
                         user_cover IS NOT NULL,user_background IS NOT NULL,user_logo IS NOT NULL,
                         user_args IS NOT NULL OR user_wd IS NOT NULL
@@ -341,6 +421,8 @@ impl Store {
                         wd: r.get::<_, Option<String>>(5)?.filter(|w| !w.is_empty()),
                         track: r.get(6)?,
                         track_default: true,
+                        history: None,
+                        copies: Vec::new(),
                         sessions: 0,
                         recorded: 0,
                         first: None,
@@ -384,13 +466,9 @@ impl Store {
     }
 
     pub fn art(&self) -> rusqlite::Result<Vec<ArtRow>> {
-        let mut st = self
-            .conn
-            .prepare(
-            "SELECT id,COALESCE(user_cover,cover),COALESCE(user_background,background),
-                    COALESCE(user_logo,logo)
-             FROM games WHERE present=1 AND removed=0",
-        )?;
+        let mut st = self.conn.prepare(&with_art(
+            "SELECT id,COVER,BACKGROUND,LOGO FROM games WHERE present=1 AND removed=0",
+        ))?;
         let rows = st.query_map([], |r| {
             let p = |s: Option<String>| s.map(PathBuf::from);
             Ok(ArtRow {

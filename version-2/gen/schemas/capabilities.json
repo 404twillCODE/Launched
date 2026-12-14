@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"What the main window may do","local":true,"windows":["main"],"permissions":["core:event:default","core:window:allow-start-dragging","core:window:allow-internal-toggle-maximize"]}}
+{"default":{"identifier":"default","description":"What the main window may do","local":true,"windows":["main"],"permissions":["core:event:default","core:window:allow-start-dragging","core:window:allow-internal-toggle-maximize","core:window:allow-set-fullscreen","core:window:allow-is-fullscreen"]}}
