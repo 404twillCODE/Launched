@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.4] - 2026-12-14
+
+### Changed
+- A neater search window: the search field keeps its full height, and there is no scroll bar.
+
+### Fixed
+- Hours saved by your game launchers are read again once your games have been found, so a new install has them straight away.
+- Steam is read wherever it is installed.
+- In Play together, pressing Play leaves the group, so the group closes when everyone has started.
+
 ## [2.0.3] - 2026-12-14
 
 ### Fixed

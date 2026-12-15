@@ -2,6 +2,7 @@
 //! when Steam itself is gone or forgot a library) and their `appmanifest_*.acf` files.
 
 use super::Ctx;
+use crate::env::Env;
 use crate::model::{dir_key, Install, Launch, Platform, SizeSource, Source};
 use crate::sys::Hive;
 use crate::{classify, util, vdf};
@@ -17,7 +18,12 @@ const NOT_GAMES: &[u32] = &[
 const SOFTWARE: &[u32] = &[250820, 431960, 365670, 223850, 1905180];
 
 pub fn steam_root(cx: &Ctx) -> Option<PathBuf> {
-    let reg = &cx.env.registry;
+    steam_folder(cx.env)
+}
+
+/// Where Steam is installed, on whichever drive, as its registry entries say.
+pub fn steam_folder(env: &Env) -> Option<PathBuf> {
+    let reg = &env.registry;
     let candidates = [
         reg.string(Hive::CurrentUser, "Software\\Valve\\Steam", "SteamPath"),
         reg.string(
@@ -276,5 +282,28 @@ mod tests {
         testing::write(&root.join("steamapps").join("libraryfolders.vdf"), &body);
         let libs = listed_libraries(&root);
         assert_eq!(libs, vec![root.clone(), other]);
+    }
+}
+
+#[cfg(test)]
+mod folder_tests {
+    use super::*;
+    use crate::sys::MemRegistry;
+
+    #[test]
+    fn steam_is_found_outside_program_files() {
+        let dir = std::env::temp_dir().join(format!("launched-steam-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("steamapps")).unwrap();
+        let mut reg = MemRegistry::default();
+        reg.set_str(
+            Hive::CurrentUser,
+            "Software\\Valve\\Steam",
+            "SteamPath",
+            &dir.to_string_lossy(),
+        );
+        let env = Env::empty(std::sync::Arc::new(reg));
+        let found = steam_folder(&env);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found, Some(dir));
     }
 }

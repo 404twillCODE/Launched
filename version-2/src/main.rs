@@ -1317,11 +1317,7 @@ fn main() {
             upgrade::tidy(&shared);
             let _ = artwork::start(&shared, None, false);
             // the hours launchers saved on this PC, as Launched 1 read them at start
-            let read_hours = shared
-                .store()
-                .map(|s| prefs::flag(&s, "import_launcher_playtime", true))
-                .unwrap_or(false);
-            if read_hours && ledger::sync(&shared).is_ok() {
+            if ledger::sync_if_wanted(&shared) {
                 shared.emit("library-changed", ());
             }
             desk::daily_backup(&shared);

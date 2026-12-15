@@ -60,6 +60,11 @@ fn pass(shared: &Arc<Shared>, deep: bool, control: &scan::ScanControl) -> bool {
                 let _ = crate::artwork::start(shared, None, false);
             }
             crate::desk::refresh_tray(shared);
+            // Hours are matched to games, so newly found games need them read again: on a
+            // first run nothing is listed yet when Launched reads them at start.
+            if m.added > 0 && crate::ledger::sync_if_wanted(shared) {
+                shared.emit("library-changed", 0);
+            }
         }
     }
     !report.cancelled

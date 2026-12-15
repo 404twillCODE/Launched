@@ -175,9 +175,24 @@ pub struct SyncReport {
 
 const SYNC_KEY: &str = "history_sync";
 
+/// The same read, unless the user switched it off (Settings). True when it ran.
+pub fn sync_if_wanted(shared: &Shared) -> bool {
+    let wanted = shared
+        .store()
+        .map(|s| crate::prefs::flag(&s, "import_launcher_playtime", true))
+        .unwrap_or(false);
+    wanted && sync(shared).is_ok()
+}
+
 /// Reads the four launchers' saved history on this PC and stores what matches the library.
 pub fn sync(shared: &Shared) -> Result<SyncReport, String> {
-    let result = history::sync(&history::Locations::from_env());
+    // one read at a time, so the one that started last reports on the newest library
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut from = history::Locations::from_env();
+    // Steam may be on any drive: the registry says where
+    from.steam_root = scan::steam_folder(&scan::Env::system()).or(from.steam_root);
+    let result = history::sync(&from);
     let store = shared.store()?;
     let (games, unmatched) = take(&store, result.observations)?;
     let report = SyncReport {

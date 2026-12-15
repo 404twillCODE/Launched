@@ -32,7 +32,7 @@ window.Together=(()=>{
   const store={get:k=>{try{return localStorage.getItem('together.'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('together.'+k,v)}catch{}}};
 
   let D=null, button=null, el=null, V=null, unlisten=null, busy=false, note='';
-  let ticked=new Set(), ready=false, filter='', tab='many', sending=0, launched='', rowKey='', peek=null, leaving=false;
+  let ticked=new Set(), ready=false, filter='', tab='many', sending=0, launched='', started='', rowKey='', peek=null, leaving=false;
 
   async function init(deps){
     if(D)return;
@@ -64,11 +64,15 @@ window.Together=(()=>{
   }
   // "Lock it in" starts the chosen game once, for those who asked for that
   function autoLaunch(){
-    const round=V.code+':'+V.round;
-    if(V.phase!=='locked'||launched===round)return;
-    launched=round;
+    if(V.phase!=='locked')return;
+    // Play was pressed before the pick was locked: now there is nothing left to wait for
+    if(started===pickKey())return finish();
+    if(launched===pickKey())return;
+    launched=pickKey();
     if(store.get('auto')==='1')play();
   }
+  // one pick: a reroll or another round is a new one
+  const pickKey=()=>V.code+':'+V.round+':'+V.n;
   function ended(why){
     const inRoom=mode()==='room';
     stop();
@@ -88,7 +92,7 @@ window.Together=(()=>{
     tableOff();
     clearTimeout(looking);looking=0;
     clearTimeout(sending);sending=0;
-    V=null;ready=false;ticked=new Set();filter='';tab='many';peek=null;
+    V=null;ready=false;started='';ticked=new Set();filter='';tab='many';peek=null;
     unlisten?.();unlisten=null;
   }
   function tell(){
@@ -124,12 +128,17 @@ window.Together=(()=>{
       D.invoke('together_games',{games,ready:ready&&games.length>0}).catch(e=>{note=String(e);render()});
     },350);
   }
-  function play(){
+  async function play(){
     const id=V?.pick?.game.mine;
     const g=id!=null&&D.games().find(x=>x.id===id);
     if(!g)return;
     D.play(g);
-    if(V.phase==='locked')finish();
+    launched=pickKey(); // a lock that follows must not start it a second time
+    // everyone who starts leaves, so the group closes with the last of them. The host's Play
+    // locks the pick for the others; a guest waits for that, as the host may still reroll
+    if(V.phase==='picked'&&!V.host){started=pickKey();return}
+    if(V.phase==='picked'){try{await D.invoke('together_action',{action:'lock'})}catch{}}
+    if(V)finish();
   }
   // the game is chosen and running: leave quietly, so nothing stays connected. Not leave():
   // a host who plays first must not close the group on those still to press Play

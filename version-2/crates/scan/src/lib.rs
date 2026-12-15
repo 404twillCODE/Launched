@@ -24,6 +24,7 @@ mod vdf;
 
 pub use cache::ScanCache;
 pub use detect::emulators::EmulatorConfig;
+pub use detect::steam::steam_folder;
 pub use env::Env;
 pub use model::{dir_key, Install, Launch, LaunchKind, Platform, SizeSource, Source};
 

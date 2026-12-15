@@ -191,6 +191,21 @@ h1 .name{background:linear-gradient(100deg,#6ea8ff,#b78bff 30%,#5eead4 55%,#6ea8
 .hit span{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hit small{color:var(--faint);font-weight:600;flex:none}
 .hits .empty{padding:18px 12px;color:var(--faint);font-weight:600}
+/* the search window: a field that keeps its height over a long list, and no scrollbar. The
+   fade at the bottom shows there is more to scroll to */
+#search .panel{width:min(640px,90vw);max-height:74vh}
+#search .find{flex:none;height:52px;margin:12px 12px 6px;padding:0 12px 0 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.06);transition:border-color .2s,background .2s}
+#search .find:focus-within{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.09)}
+#search .find svg{flex:none;width:18px;height:18px;color:var(--dim)}
+#search .find input{height:100%;font-size:16px}
+#search .hits{scroll-padding:4px 0 28px;min-height:0;display:flex;flex-direction:column;gap:2px;padding:4px 12px 24px;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+#search .hits::-webkit-scrollbar{display:none}
+#search .hit{flex:none;gap:14px;padding:6px 14px 6px 6px}
+#search .hit .mini{width:34px;height:46px;border-radius:7px}
+#search .hit span{font-size:14.5px}
+#search .hit small{font-size:12px}
+html.light #search .find{background:rgba(10,14,24,.05)}
+html.light #search .find:focus-within{border-color:rgba(10,14,24,.3);background:rgba(10,14,24,.07)}
 .sheet .panel{position:relative;padding:26px 28px 28px;overflow:auto}
 .sheet h3{font:italic 800 clamp(26px,4.4vh,40px)/1 Barlow,sans-serif;text-transform:uppercase;padding-right:40px}
 .sheet .x{position:absolute;right:14px;top:14px}
