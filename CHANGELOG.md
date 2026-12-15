@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-14
+
+### Fixed
+- Spinning the scroll wheel fast on the home screen no longer skips notches, and the covers keep up.
+
 ## [2.0.2] - 2026-12-14
 
 ### Changed

@@ -1661,8 +1661,25 @@ document.addEventListener('pointerout',e=>{
   t.style.removeProperty('--rx');t.style.removeProperty('--ry');
 });
 // the wheel browses the row
-let wheeled=0;
-addEventListener('wheel',e=>{if(!$('#menu').hidden&&!e.target.closest('#menu'))closeMenu();const t=Date.now();if(spinning||view!=='home'||t-wheeled<90||!e.target.closest('.rail'))return;wheeled=t;select(sel+((e.deltaY||e.deltaX)>0?1:-1))},{passive:true});
+// Every notch of the wheel counts, however fast it spins: they are added up and the row moves
+// once a frame, by all of them. A touchpad sends many small amounts, a hundred making a step.
+let wheelSteps=0,wheelFrame=0,wheelAt=0;
+function wheelRow(e){
+  let d=e.deltaY||e.deltaX;
+  if(!d)return;
+  if(e.deltaMode===1)d*=33;
+  const t=performance.now(),step=Math.abs(d)>=50?Math.sign(d):d/100;
+  // a part of a step left over from earlier, or from the other direction, is dropped
+  if(t-wheelAt>200||step*wheelSteps<0)wheelSteps=0;
+  wheelAt=t;wheelSteps+=step;
+  wheelFrame||=requestAnimationFrame(()=>{
+    wheelFrame=0;
+    const n=Math.trunc(wheelSteps);
+    wheelSteps-=n;
+    if(n&&!spinning&&view==='home')select(sel+n);
+  });
+}
+addEventListener('wheel',e=>{if(!$('#menu').hidden&&!e.target.closest('#menu'))closeMenu();if(spinning||view!=='home'||!e.target.closest('.rail'))return;wheelRow(e)},{passive:true});
 addEventListener('resize',()=>{closeMenu();ink($('nav'));if(view!=='home'){$$('#page .tabs').forEach(t=>ink(t));return}measure();place(true);ink($('.shelves .tabs'))});
 
 Promise.all([

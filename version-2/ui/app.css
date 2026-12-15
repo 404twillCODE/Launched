@@ -139,6 +139,7 @@ h1 .name{background:linear-gradient(100deg,#6ea8ff,#b78bff 30%,#5eead4 55%,#6ea8
 .tile{flex:none;height:var(--h);width:calc(var(--h)*.6667);position:relative;perspective:700px;transition:width .6s var(--spring)}
 .tile.on{width:calc(var(--h)*1.7778)}
 /* a quick run of moves (an arrow key held down): covers take their sizes at once */
+.track.rush{transition-duration:.28s}
 .track.rush .tile{transition:none}
 .face{position:absolute;inset:0;border-radius:16px;overflow:hidden;background:#141824;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--lift,0px)) scale(var(--zoom,1));transition:transform .45s var(--out),box-shadow .3s}
 /* dims resting covers; an overlay is far cheaper than a filter on every tile */
