@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-14
+
+### Changed
+- Removed the faint line above the keyboard hints on the home screen.
+
 ## [2.0.1] - 2026-12-14
 
 ### Fixed
