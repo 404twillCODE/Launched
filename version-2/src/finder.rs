@@ -5,7 +5,7 @@
 //! reuses its cache afterwards. While a game runs, the full pass waits.
 
 use crate::{library, now, play, Shared};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -70,6 +70,41 @@ fn pass(shared: &Arc<Shared>, deep: bool, control: &scan::ScanControl) -> bool {
     !report.cancelled
 }
 
+/// Seconds that must pass before the window coming forward asks for another quick pass.
+const REFRESH_GAP: i64 = 30;
+/// When the last quick pass was started, and whether one is running from `refresh`.
+static LAST_PASS: AtomicI64 = AtomicI64::new(0);
+static REFRESHING: AtomicBool = AtomicBool::new(false);
+
+/// Whether enough time has passed since the last pass for another one.
+fn due(last: i64, at: i64) -> bool {
+    at - last >= REFRESH_GAP
+}
+
+/// A quick pass each time the window comes forward (opened, restored from the tray or the
+/// taskbar, or clicked back to), so a game installed meanwhile is there at once. Launched
+/// often stays running in the tray, so searching only when it starts would miss it.
+pub fn refresh(shared: &Arc<Shared>) {
+    if std::env::var_os(NO_SEARCH_ENV).is_some() || !play::running(shared).is_empty() {
+        return;
+    }
+    let at = now();
+    if !due(LAST_PASS.load(Ordering::SeqCst), at) || REFRESHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    LAST_PASS.store(at, Ordering::SeqCst);
+    let shared = Arc::clone(shared);
+    let spawned = std::thread::Builder::new()
+        .name("game-refresh".into())
+        .spawn(move || {
+            pass(&shared, false, &scan::ScanControl::new());
+            REFRESHING.store(false, Ordering::SeqCst);
+        });
+    if spawned.is_err() {
+        REFRESHING.store(false, Ordering::SeqCst);
+    }
+}
+
 /// One quick pass on its own thread, after the emulators changed.
 pub fn rescan(shared: &Arc<Shared>) {
     if std::env::var_os(NO_SEARCH_ENV).is_some() {
@@ -88,6 +123,7 @@ pub fn start(shared: &Arc<Shared>) {
     if std::env::var_os(NO_SEARCH_ENV).is_some() {
         return;
     }
+    LAST_PASS.store(now(), Ordering::SeqCst);
     let shared = Arc::clone(shared);
     std::thread::Builder::new()
         .name("game-search".into())
@@ -123,4 +159,16 @@ pub fn start(shared: &Arc<Shared>) {
             }
         })
         .ok();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_quick_pass_waits_out_the_gap() {
+        assert!(due(0, 1_000));
+        assert!(!due(1_000, 1_000 + REFRESH_GAP - 1));
+        assert!(due(1_000, 1_000 + REFRESH_GAP));
+    }
 }

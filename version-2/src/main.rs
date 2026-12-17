@@ -1499,6 +1499,9 @@ fn main() {
             window.on_window_event(move |e| match e {
                 WindowEvent::Focused(focused) => {
                     let _ = events.emit("focus", *focused);
+                    if *focused {
+                        finder::refresh(&window_shared);
+                    }
                 }
                 WindowEvent::Resized(_) => {
                     // minimised, or still in the tray: out of sight either way

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.5] - 2026-12-17
+
+### Changed
+- Launched looks for new games each time its window comes forward, not only when it first starts.
+
 ## [2.0.4] - 2026-12-14
 
 ### Changed
