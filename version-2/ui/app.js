@@ -608,6 +608,7 @@ function save(k,v){
   SET[k]=v;clearTimeout(saving);
   saving=setTimeout(()=>invoke('save_settings',{settings:SET}).catch(e=>toast(String(e),4000)),350);
 }
+let glassOn=null;
 function applyLook(){
   const hex=/^#[0-9a-f]{6}$/i.test(set('accent'))?set('accent'):DEFAULTS.accent;
   document.documentElement.style.setProperty('--blue',hex);
@@ -616,6 +617,7 @@ function applyLook(){
   root.classList.toggle('calm',calm);
   root.classList.toggle('light',th==='Light');root.classList.toggle('glass',th==='Glass');
   root.style.setProperty('--clarity',Math.min(1,Math.max(0,+pref('glass_clarity')||0)));
+  if(TAURI&&glassOn!==(th==='Glass')){glassOn=th==='Glass';invoke('see_through',{on:glassOn}).catch(()=>{})}
 }
 
 /* ---------- pages ---------- */
@@ -1401,6 +1403,8 @@ function start(lib){
     for(const ev of ['library-changed','played','searching'])TAURI.event.listen(ev,reload);
     // artwork arriving in the background: tiles fill in, a few at a time
     let arts;TAURI.event.listen('art',()=>{if(!arts)arts=setTimeout(()=>{arts=null;relib().catch(()=>{})},1800)});
+    // pictures that arrived while the page was still loading sent their news to nobody
+    setTimeout(()=>{if(GAMES.some(g=>!g.cover))relib().catch(()=>{})},5000);
     TAURI.event.listen('art-done',()=>{if(view==='settings'&&ST==='artwork')artInfo()});
     TAURI.event.listen('app_update',e=>{SELF=e.payload;selfShow()});
     TAURI.event.listen('notice',e=>toast(String(e.payload),5000));

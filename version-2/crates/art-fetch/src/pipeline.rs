@@ -276,7 +276,9 @@ impl<'a> Run<'a> {
         let Some(fit) = judge(slot, &info) else {
             return false;
         };
-        let low_res = fit == Fit::LowRes;
+        // a cover drawn from an icon only stands in: anything real replaces it
+        let drawn = source == Source::ProgramIcon && slot != Slot::Icon;
+        let low_res = drawn || fit == Fit::LowRes;
         let hash = fnv64(bytes);
         if slot == Slot::Logo && w.rec.entry(Slot::Cover).is_some_and(|c| c.hash == hash) {
             return false;
@@ -289,7 +291,9 @@ impl<'a> Run<'a> {
                 return false;
             }
             let area = |a: u32, b: u32| a as u64 * b as u64;
-            let better = if low_res {
+            let better = if cur.source == Source::ProgramIcon && !drawn {
+                true
+            } else if low_res {
                 cur.low_res && area(info.width, info.height) > area(cur.width, cur.height)
             } else {
                 cur.low_res || w.stale[slot.index()]
@@ -623,7 +627,42 @@ impl<'a> Run<'a> {
         let _ = cache::save_record(&w.dir, &mut w.rec);
     }
 
+    /// For the user's own program: its maker, and pictures drawn from its icon when no
+    /// catalogue had any.
+    fn stand_in(&mut self, w: &mut Work) {
+        if !w.game.own_program {
+            return;
+        }
+        if w.details.developer.is_none() {
+            if let Some(maker) = w.game.exe.as_deref().and_then(crate::exeicon::company_name) {
+                let d = Details {
+                    developer: Some(maker),
+                    ..Default::default()
+                };
+                w.take_details(Some(&d), Source::ProgramIcon);
+            }
+        }
+        if w.rec.entry(Slot::Cover).is_some() {
+            return;
+        }
+        let Some(icon) = w
+            .rec
+            .entry(Slot::Icon)
+            .and_then(|e| cache::read_local(&w.dir.join(&e.file)))
+        else {
+            return;
+        };
+        let Some((cover, backdrop)) = crate::poster::from_icon(&icon) else {
+            return;
+        };
+        self.offer(w, Slot::Cover, Source::ProgramIcon, None, &cover);
+        if w.rec.entry(Slot::Background).is_none() {
+            self.offer(w, Slot::Background, Source::ProgramIcon, None, &backdrop);
+        }
+    }
+
     fn finish(&mut self, mut w: Work, online_ran: bool) {
+        self.stand_in(&mut w);
         if online_ran && !w.retry && !self.net.cancelled() {
             w.rec.checked_at = self.now;
         }

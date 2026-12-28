@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.6] - 2026-12-28
+
+### Added
+- A program you add yourself now gets pictures and details: whatever the catalogues have for its name, and otherwise a cover and backdrop made from its own icon, with its maker as the developer. Programs already added are filled in the next time Launched starts.
+
+### Fixed
+- With the window maximised and the taskbar set to hide itself, the bottom row of pixels no longer shows what is behind Launched. (The Glass theme is see-through on purpose.)
+
 ## [2.0.5] - 2026-12-17
 
 ### Changed

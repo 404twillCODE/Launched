@@ -72,6 +72,7 @@ fn games(store: &Store, only: Option<i64>) -> rusqlite::Result<Vec<Game>> {
             .filter(|s| !s.is_empty())
             .map(PathBuf::from);
         g.exe = r.get::<_, Option<String>>(6)?.map(PathBuf::from);
+        g.own_program = matches!(r.get::<_, String>(2)?.as_str(), "manual" | "standalone");
         Ok(g)
     })?;
     rows.collect()

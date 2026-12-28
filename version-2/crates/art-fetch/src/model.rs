@@ -60,6 +60,9 @@ pub struct Game {
     pub install_dir: Option<PathBuf>,
     /// The game's program. Only used locally, to read its icon when nothing else exists.
     pub exe: Option<PathBuf>,
+    /// `exe` is the game itself, not a launcher or emulator: its icon and maker may
+    /// stand in for what no catalogue has.
+    pub own_program: bool,
 }
 
 impl Game {
@@ -72,6 +75,7 @@ impl Game {
             store_ids: Vec::new(),
             install_dir: None,
             exe: None,
+            own_program: false,
         }
     }
 }
@@ -86,8 +90,7 @@ pub enum Slot {
     Background,
     /// The title logo, usually with transparency.
     Logo,
-    /// The program's own icon. Only taken when no cover could be found at that point;
-    /// it is never stored as a cover.
+    /// The program's own icon. Only taken when no cover could be found at that point.
     Icon,
 }
 

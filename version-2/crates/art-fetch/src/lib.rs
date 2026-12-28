@@ -10,7 +10,9 @@
 //!    exact title when a game has none), Microsoft Store (store id or package family
 //!    name), GOG's game database (GOG id or Epic app name).
 //! 4. SteamGridDB, only with the user's own key, only for what is still missing.
-//! 5. The program's own icon, kept as a separate `Icon` slot, never as a cover.
+//! 5. The program's own icon, kept as a separate `Icon` slot. For a program the user added,
+//!    or one found outside any launcher, that still has no cover, a cover and backdrop are
+//!    drawn from the icon and replaced by real art if any is found later.
 //!
 //! Nothing is invented: a title must match exactly (edition words aside) and uniquely,
 //! every image is checked to be a complete JPEG/PNG/WebP of the right shape for its slot,
@@ -32,6 +34,7 @@ mod image_check;
 mod launchers;
 mod model;
 mod pipeline;
+mod poster;
 mod steam_local;
 mod steam_store;
 mod text;

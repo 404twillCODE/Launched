@@ -18,8 +18,22 @@ pub fn program_icon_png(exe: &Path) -> Option<Vec<u8>> {
     Some(out.into_inner())
 }
 
+/// The company written into `exe`'s version details, if any.
+pub fn company_name(exe: &Path) -> Option<String> {
+    if !exe.is_file() {
+        return None;
+    }
+    let name = imp::company(exe)?;
+    let name = name.trim();
+    (!name.is_empty() && name.len() <= 100).then(|| name.to_string())
+}
+
 #[cfg(not(windows))]
 mod imp {
+    pub fn company(_: &std::path::Path) -> Option<String> {
+        None
+    }
+
     pub fn largest_icon(_: &std::path::Path) -> Option<(u32, u32, Vec<u8>)> {
         None
     }
@@ -32,6 +46,9 @@ mod imp {
     use windows_sys::Win32::Graphics::Gdi::{
         DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO,
         BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         DestroyIcon, GetIconInfo, PrivateExtractIconsW, HICON, ICONINFO,
@@ -102,6 +119,49 @@ mod imp {
         (ok && !owned.info.hbmColor.is_null()).then_some(owned)
     }
 
+    pub fn company(exe: &Path) -> Option<String> {
+        let wide: Vec<u16> = exe.as_os_str().encode_wide().chain(Some(0)).collect();
+        // SAFETY: `wide` is NUL-terminated and the handle argument may be null.
+        let size = unsafe { GetFileVersionInfoSizeW(wide.as_ptr(), std::ptr::null_mut()) };
+        if size == 0 || size > 1 << 20 {
+            return None;
+        }
+        let mut block = vec![0u8; size as usize];
+        // SAFETY: `block` holds `size` bytes, as asked for above.
+        if unsafe { GetFileVersionInfoW(wide.as_ptr(), 0, size, block.as_mut_ptr().cast()) } == 0 {
+            return None;
+        }
+        let query = |path: &str| {
+            let path: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
+            let mut at = std::ptr::null_mut();
+            let mut len = 0u32;
+            // SAFETY: `path` is NUL-terminated; on success `at` points into `block`.
+            let ok =
+                unsafe { VerQueryValueW(block.as_ptr().cast(), path.as_ptr(), &mut at, &mut len) };
+            (ok != 0 && !at.is_null() && len > 0).then_some((at as *const u16, len as usize))
+        };
+        // the first language the file lists: two words, language then code page
+        let (lang, bytes) = query("\\VarFileInfo\\Translation")?;
+        if bytes < 4 {
+            return None;
+        }
+        // SAFETY: at least four bytes, checked above.
+        let (l, c) = unsafe { (*lang, *lang.add(1)) };
+        let (text, chars) = query(&format!("\\StringFileInfo\\{l:04x}{c:04x}\\CompanyName"))?;
+        // a damaged file must not send the read outside the block
+        let start = (text as usize).checked_sub(block.as_ptr() as usize)?;
+        if start.checked_add(chars.checked_mul(2)?)? > block.len() {
+            return None;
+        }
+        // SAFETY: for a string value the length is in characters; checked above.
+        let text = unsafe { std::slice::from_raw_parts(text, chars) };
+        Some(
+            String::from_utf16_lossy(text)
+                .trim_end_matches('\0')
+                .to_string(),
+        )
+    }
+
     pub fn largest_icon(exe: &Path) -> Option<(u32, u32, Vec<u8>)> {
         let wide: Vec<u16> = exe.as_os_str().encode_wide().chain(Some(0)).collect();
         for size in [256, 128, 64, 48, 32] {
@@ -162,6 +222,15 @@ mod tests {
         }
         let png = program_icon_png(exe).expect("icon");
         assert!(png.starts_with(b"\x89PNG"));
+    }
+
+    #[test]
+    fn a_system_program_names_its_maker() {
+        let exe = Path::new(r"C:\Windows\System32\notepad.exe");
+        if !cfg!(windows) || !exe.exists() {
+            return;
+        }
+        assert_eq!(company_name(exe).as_deref(), Some("Microsoft Corporation"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "launched"
-version = "2.0.5"
+version = "2.0.6"
 edition = "2021"
 rust-version = "1.93"
 description = "A fast, quiet game launcher for Windows"
@@ -38,7 +38,7 @@ history = { package = "launched-history", path = "crates/history" }
 pad = { package = "launched-pad", path = "crates/pad" }
 art_fetch = { package = "art-fetch", path = "crates/art-fetch" }
 together = { package = "launched-together", path = "crates/together", features = ["tauri"] }
-windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_UI_Controls_Dialogs", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_Security_Authentication_Identity", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_Com", "Win32_System_Registry"] }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_Controls_Dialogs", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_Security_Authentication_Identity", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_Com", "Win32_System_Registry"] }
 
 [dev-dependencies]
 tempfile = "3"

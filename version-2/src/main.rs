@@ -459,6 +459,8 @@ async fn add_game(
             shared.art.set_sources(rows);
         }
         play::refresh(&shared);
+        // its pictures and details, as for a game the search found
+        let _ = artwork::start(&shared, Some(id), false);
         Ok(Some(id))
     })
     .await
@@ -1185,6 +1187,38 @@ fn window_op(window: WebviewWindow, op: &str) -> Result<(), String> {
     r.map_err(|e| e.to_string())
 }
 
+/// Only the Glass theme lets the desktop through. The others are solid: maximised beside a
+/// taskbar that hides itself, Windows leaves the bottom pixel of the screen unpainted, and
+/// a see-through window showed whatever was behind it there, as a bright line.
+#[tauri::command]
+fn see_through(window: WebviewWindow, on: bool) {
+    #[cfg(windows)]
+    if std::env::var_os("LAUNCHED_OPAQUE").is_none() {
+        use windows_sys::Win32::Graphics::Dwm::{
+            DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND,
+        };
+        use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject};
+        if let Ok(hwnd) = window.hwnd() {
+            // SAFETY: the handle is this window's own; the region lives through the call
+            // and is freed after it. An empty region is how the window was made see-through.
+            unsafe {
+                let region = CreateRectRgn(0, 0, -1, -1);
+                let blur = DWM_BLURBEHIND {
+                    // a region is refused when switching it off
+                    dwFlags: DWM_BB_ENABLE | if on { DWM_BB_BLURREGION } else { 0 },
+                    fEnable: i32::from(on),
+                    hRgnBlur: region,
+                    fTransitionOnMaximized: 0,
+                };
+                DwmEnableBlurBehindWindow(hwnd.0 as _, &blur);
+                DeleteObject(region as _);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (window, on);
+}
+
 /// Asks WebView2 to give memory back while the window is minimised (for example while a
 /// game is running), and to work normally again once it is restored.
 fn memory_target(window: &WebviewWindow, low: bool) {
@@ -1414,7 +1448,8 @@ fn main() {
             play,
             ready,
             zoom,
-            window_op
+            window_op,
+            see_through
         ])
         .setup(move |app| {
             let _ = setup_shared.app.set(app.handle().clone());
